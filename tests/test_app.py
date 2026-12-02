@@ -54,3 +54,30 @@ class DashboardTests(unittest.TestCase):
         response = self.upload_csv("Exam_Score\n82\n")
         self.assertNotIn("student-data", response)
         self.assertIn("Missing required columns", response["upload-status"]["children"])
+
+    def test_scatter_recalculates_trend_for_selected_school_type(self):
+        response = self.upload_csv(
+            "Hours_Studied,Attendance,Sleep_Hours,Previous_Scores,Exam_Score,"
+            "Motivation_Level,School_Type,Family_Income\n"
+            "10,85,7,74,60,High,Public,Medium\n"
+            "20,90,7,82,80,High,Public,Medium\n"
+            "15,95,8,85,100,Low,Private,High\n"
+        )
+        records = response["student-data"]["data"]
+        result = self.client.post(
+            "/_dash-update-component",
+            json={
+                "output": "study-hours-scatter.figure",
+                "outputs": {"id": "study-hours-scatter", "property": "figure"},
+                "inputs": [
+                    {"id": "student-data", "property": "data", "value": records},
+                    {"id": "school-type", "property": "value", "value": "Public"},
+                ],
+                "changedPropIds": ["school-type.value"],
+            },
+        )
+        self.assertEqual(result.status_code, 200)
+        traces = result.get_json()["response"]["study-hours-scatter"]["figure"]["data"]
+        self.assertEqual([trace["name"] for trace in traces], ["High", "Linear Trend"])
+        self.assertEqual(traces[-1]["x"], [10, 20])
+        self.assertEqual(traces[-1]["y"], [60, 80])

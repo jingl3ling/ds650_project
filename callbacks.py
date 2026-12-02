@@ -1,7 +1,9 @@
 import json
 
+import pandas as pd
 from dash import Input, Output, State, no_update
 
+from charts.scatter import create_scatter, empty_scatter
 from data_utils import REQUIRED_COLUMNS, parse_uploaded_csv
 
 
@@ -26,3 +28,29 @@ def register_callbacks(app):
         records = json.loads(chart_data.to_json(orient="records"))
         status = f"Loaded {filename} ({len(students):,} rows, {len(students.columns)} columns)."
         return records, status
+
+    @app.callback(
+        Output("school-type", "options"),
+        Output("school-type", "value"),
+        Output("school-type", "disabled"),
+        Input("student-data", "data"),
+        prevent_initial_call=True,
+    )
+    def update_school_types(records):
+        school_types = sorted({row["School_Type"] for row in records or [] if row["School_Type"]})
+        return school_types, None, not school_types
+
+    @app.callback(
+        Output("study-hours-scatter", "figure"),
+        Input("student-data", "data"),
+        Input("school-type", "value"),
+        prevent_initial_call=True,
+    )
+    def update_scatter(records, school_type):
+        if not records:
+            return empty_scatter("Upload a CSV to view the scatter plot.")
+
+        students = pd.DataFrame(records)
+        if school_type is not None:
+            students = students[students["School_Type"] == school_type]
+        return create_scatter(students)

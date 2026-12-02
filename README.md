@@ -11,6 +11,8 @@ python app.py
 
 Open `http://127.0.0.1:8050` and upload `data/StudentPerformanceFactors.csv`. The upload accepts a UTF-8, comma-separated CSV with the columns needed for the planned charts (up to 2 MB). A successful upload shows its row and column counts. The app keeps the chart fields in browser memory for the current page.
 
+The scatter plot colors students by motivation level. Use **School Type** to filter the points and recalculate the overall linear trend for the selection.
+
 ## Data
 
 Source: Ayesha Saher, [Student Performance Factors Dataset](https://www.kaggle.com/datasets/ayeshaseherr/student-performance). The license on the publisher's dataset card still needs to be verified before public redistribution.

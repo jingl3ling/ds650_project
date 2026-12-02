@@ -1,5 +1,6 @@
 from dash import dcc, html
 
+from charts.scatter import empty_scatter
 from data_utils import MAX_CSV_BYTES
 
 
@@ -17,5 +18,21 @@ def create_layout():
             ),
             html.P("No dataset loaded.", id="upload-status", role="status"),
             dcc.Store(id="student-data", storage_type="memory"),
+            html.Div(
+                [
+                    html.Label("School Type", htmlFor="school-type"),
+                    dcc.Dropdown(
+                        id="school-type",
+                        options=[],
+                        placeholder="All school types",
+                        disabled=True,
+                    ),
+                ],
+                style={"maxWidth": "20rem"},
+            ),
+            dcc.Graph(
+                id="study-hours-scatter",
+                figure=empty_scatter("Upload a CSV to view the scatter plot."),
+            ),
         ]
     )
