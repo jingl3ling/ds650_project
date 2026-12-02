@@ -1,0 +1,28 @@
+import json
+
+from dash import Input, Output, State, no_update
+
+from data_utils import REQUIRED_COLUMNS, parse_uploaded_csv
+
+
+def register_callbacks(app):
+    @app.callback(
+        Output("student-data", "data"),
+        Output("upload-status", "children"),
+        Input("csv-upload", "contents"),
+        State("csv-upload", "filename"),
+        prevent_initial_call=True,
+    )
+    def load_csv(contents, filename):
+        if not contents:
+            return no_update, no_update
+
+        try:
+            students = parse_uploaded_csv(contents, filename)
+        except ValueError as error:
+            return no_update, f"Upload failed. {error} The current dataset has not changed."
+
+        chart_data = students.loc[:, list(REQUIRED_COLUMNS)]
+        records = json.loads(chart_data.to_json(orient="records"))
+        status = f"Loaded {filename} ({len(students):,} rows, {len(students.columns)} columns)."
+        return records, status
