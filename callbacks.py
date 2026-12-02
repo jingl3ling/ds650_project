@@ -3,6 +3,7 @@ import json
 import pandas as pd
 from dash import Input, Output, State, no_update
 
+from charts.boxplot import create_boxplot
 from charts.scatter import create_scatter, empty_scatter
 from data_utils import REQUIRED_COLUMNS, parse_uploaded_csv
 
@@ -42,15 +43,16 @@ def register_callbacks(app):
 
     @app.callback(
         Output("study-hours-scatter", "figure"),
+        Output("family-income-boxplot", "figure"),
         Input("student-data", "data"),
         Input("school-type", "value"),
         prevent_initial_call=True,
     )
-    def update_scatter(records, school_type):
+    def update_charts(records, school_type):
         if not records:
-            return empty_scatter("Upload a CSV to view the scatter plot.")
+            return empty_scatter("Upload a CSV to view the scatter plot."), create_boxplot()
 
         students = pd.DataFrame(records)
         if school_type is not None:
             students = students[students["School_Type"] == school_type]
-        return create_scatter(students)
+        return create_scatter(students), create_boxplot(students)

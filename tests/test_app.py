@@ -34,6 +34,25 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual(result.status_code, 200)
         return result.get_json()["response"]
 
+    def update_charts(self, records, school_type):
+        result = self.client.post(
+            "/_dash-update-component",
+            json={
+                "output": "..study-hours-scatter.figure...family-income-boxplot.figure..",
+                "outputs": [
+                    {"id": "study-hours-scatter", "property": "figure"},
+                    {"id": "family-income-boxplot", "property": "figure"},
+                ],
+                "inputs": [
+                    {"id": "student-data", "property": "data", "value": records},
+                    {"id": "school-type", "property": "value", "value": school_type},
+                ],
+                "changedPropIds": ["school-type.value"],
+            },
+        )
+        self.assertEqual(result.status_code, 200)
+        return result.get_json()["response"]
+
     def test_dashboard_loads(self):
         self.assertEqual(self.client.get("/").status_code, 200)
         layout = self.client.get("/_dash-layout")
@@ -64,20 +83,30 @@ class DashboardTests(unittest.TestCase):
             "15,95,8,85,100,Low,Private,High\n"
         )
         records = response["student-data"]["data"]
-        result = self.client.post(
-            "/_dash-update-component",
-            json={
-                "output": "study-hours-scatter.figure",
-                "outputs": {"id": "study-hours-scatter", "property": "figure"},
-                "inputs": [
-                    {"id": "student-data", "property": "data", "value": records},
-                    {"id": "school-type", "property": "value", "value": "Public"},
-                ],
-                "changedPropIds": ["school-type.value"],
-            },
-        )
-        self.assertEqual(result.status_code, 200)
-        traces = result.get_json()["response"]["study-hours-scatter"]["figure"]["data"]
+        charts = self.update_charts(records, "Public")
+        traces = charts["study-hours-scatter"]["figure"]["data"]
         self.assertEqual([trace["name"] for trace in traces], ["High", "Linear Trend"])
         self.assertEqual(traces[-1]["x"], [10, 20])
         self.assertEqual(traces[-1]["y"], [60, 80])
+
+    def test_boxplot_groups_filtered_scores_by_family_income(self):
+        response = self.upload_csv(
+            "Hours_Studied,Attendance,Sleep_Hours,Previous_Scores,Exam_Score,"
+            "Motivation_Level,School_Type,Family_Income\n"
+            "20,90,7,82,85,High,Public,High\n"
+            "10,85,7,74,60,High,Public,Low\n"
+            "15,95,8,85,100,Low,Private,Medium\n"
+            "12,88,7,81,75,Medium,Public,\n"
+            "13,85,7,80,,Medium,Public,Low\n"
+        )
+        records = response["student-data"]["data"]
+        charts = self.update_charts(records, "Public")
+        figure = charts["family-income-boxplot"]["figure"]
+        box = figure["data"][0]
+        self.assertEqual(figure["layout"]["xaxis"]["categoryarray"], ["Low", "Medium", "High"])
+        self.assertEqual(box["x"], ["High", "Low"])
+        self.assertEqual(box["y"], [85, 60])
+        self.assertEqual(box["boxpoints"], "outliers")
+
+        charts = self.update_charts(records, "Other")
+        self.assertEqual(charts["family-income-boxplot"]["figure"]["data"], [])

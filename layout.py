@@ -1,5 +1,6 @@
 from dash import dcc, html
 
+from charts.boxplot import create_boxplot
 from charts.scatter import empty_scatter
 from data_utils import MAX_CSV_BYTES
 
@@ -34,5 +35,6 @@ def create_layout():
                 id="study-hours-scatter",
                 figure=empty_scatter("Upload a CSV to view the scatter plot."),
             ),
+            dcc.Graph(id="family-income-boxplot", figure=create_boxplot()),
         ]
     )
