@@ -173,8 +173,9 @@ def create_layout():
                                 "study-hours-scatter",
                                 empty_scatter("Upload a CSV to view the scatter plot."),
                                 description=(
-                                    "Each point is a student; color shows motivation. The linear trend uses "
-                                    "the full selected cohort, even when legend items are hidden."
+                                    "Color shows motivation. Students with the same study hours and score "
+                                    "overlap. The linear trend uses all plotted students, even when "
+                                    "legend items are hidden."
                                 ),
                             ),
                             plot_card(

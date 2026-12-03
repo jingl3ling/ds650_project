@@ -14,6 +14,7 @@ const TOP = 46;
 const BOTTOM = 300;
 const EMPTY_ROWS = [];
 const EMPTY_RANGES = {};
+const rangeNumber = new Intl.NumberFormat('en-US', { maximumSignificantDigits: 4 });
 
 function matchesRanges(row, ranges) {
   return Object.entries(ranges).every(([key, [low, high]]) => (
@@ -23,7 +24,8 @@ function matchesRanges(row, ranges) {
 
 function drawChart(node, rows, width, publishRanges) {
   const svg = select(node);
-  svg.style('--parallel-opacity', Math.min(0.4, 2.2 / Math.sqrt(rows.length)));
+  svg.style('--parallel-opacity', Math.min(0.62, 2.6 / Math.sqrt(rows.length)));
+  svg.style('--parallel-muted-opacity', Math.min(0.10, 0.9 / Math.sqrt(rows.length)));
   const compact = width < 560;
   const inset = compact ? 32 : 74;
   const x = scalePoint().domain(AXES.map(({ key }) => key)).range([inset, width - inset]);
@@ -56,6 +58,13 @@ function drawChart(node, rows, width, publishRanges) {
         ? 'parallel-line is-selected'
         : 'parallel-line is-muted';
     });
+    if (hasBrush) {
+      const selected = paths.filter('.is-selected');
+      svg.style('--parallel-selected-opacity', Math.min(0.85, 5 / Math.sqrt(selected.size() || 1)));
+      selected.raise();
+    } else {
+      paths.order();
+    }
     svg.selectAll('.parallel-axis').classed('is-active', function setActiveAxis() {
       return Object.hasOwn(activeRanges, select(this).attr('data-dimension'));
     });
@@ -153,15 +162,21 @@ export function ParallelCoordinates({ id, rows = EMPTY_ROWS, ranges = EMPTY_RANG
   const count = hasBrush
     ? completeRows.filter((row) => matchesRanges(row, ranges)).length
     : completeRows.length;
-  const activeAxisLabels = AXES
+  const activeAxisRanges = AXES
     .filter(({ key }) => Object.hasOwn(ranges, key))
-    .map(({ label }) => label);
+    .map(({ key, label }) => {
+      const [low, high] = ranges[key];
+      return `${label} ${rangeNumber.format(low)}–${rangeNumber.format(high)}`;
+    });
 
   return h('section', { id, className: 'parallel-coordinates' },
     h('h2', null, 'Student Performance Explorer'),
     hasRows
       ? h('div', null,
-        h('p', null, 'Drag on one or more axes to select students. Hover over a line for its values.'),
+        h('p', { id: `${id}-instructions` },
+          'Each line traces one student’s values across five axes. Hover over a line for its values. '
+          + 'Drag along an axis to select a range. Students must match every brushed range to appear '
+          + 'in the other charts and summary. Use Clear Brushes to remove all ranges.'),
         h('div', { className: 'parallel-controls' },
           h('button', {
             type: 'button',
@@ -171,13 +186,14 @@ export function ParallelCoordinates({ id, rows = EMPTY_ROWS, ranges = EMPTY_RANG
           h('span', { role: 'status' },
             `${count.toLocaleString('en-US')} of ${completeRows.length.toLocaleString('en-US')} charted students selected`),
           hasBrush && h('span', { className: 'parallel-active-axes' },
-            `Brushed axes: ${activeAxisLabels.join(', ')}`),
+            `Brushed ranges (approx.): ${activeAxisRanges.join(' · ')}`),
         ),
         h('svg', {
           ref: svgRef,
           viewBox: `0 0 ${width} ${HEIGHT}`,
           role: 'img',
           'aria-label': 'Parallel coordinates chart with five student performance axes',
+          'aria-describedby': `${id}-instructions`,
         }),
       )
       : h('p', { role: 'status' }, rows.length

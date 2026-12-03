@@ -36,5 +36,4 @@ def style_chart(figure, scatter=False):
                 title_text="Motivation",
             ),
         )
-        figure.update_traces(selector=dict(mode="markers"), marker_size=5, opacity=0.42)
     return figure

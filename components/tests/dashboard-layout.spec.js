@@ -34,6 +34,15 @@ test('dashboard shows the latest chart layout on desktop and stacks charts on na
   await expect(page.locator('#summary-students')).toHaveText('6,607');
   await expectPlotsFitCards(page);
 
+  const controls = ['#school-type', '#motivation-level', '#reset-filters']
+    .map((id) => page.locator(id));
+  const [school, motivation, reset] = await Promise.all(
+    controls.map((control) => control.boundingBox()),
+  );
+  expect(school.x + school.width).toBeLessThan(motivation.x);
+  expect(motivation.x + motivation.width).toBeLessThan(reset.x);
+  expect(school.y + school.height).toBeCloseTo(reset.y + reset.height, 0);
+
   const [scatter, boxplot, histogram, explorer] = [
     '#scatter-card', '#boxplot-card', '#histogram-card', '#explorer-card',
   ].map((id) => page.locator(id));

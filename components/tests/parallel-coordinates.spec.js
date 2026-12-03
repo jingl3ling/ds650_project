@@ -42,6 +42,10 @@ test('D3 brushing filters the histogram and clears on request or replacement upl
     await expect(count).toHaveText('1 of 4 charted students selected');
     await expect(bars).toHaveCount(1);
     await expect(page.locator('#brush-status')).toContainText('Active brush: Attendance.');
+    await expect(explorer.locator('.parallel-active-axes')).toContainText('Attendance (%)');
+    await expect(explorer.locator('.parallel-line.is-selected')).toHaveCount(1);
+    await expect(explorer.locator('.parallel-line.is-muted')).toHaveCount(3);
+    await expect(explorer.locator('.parallel-lines path:last-child')).toHaveClass(/is-selected/);
   }
 
   await brushAttendance();
@@ -49,6 +53,14 @@ test('D3 brushing filters the histogram and clears on request or replacement upl
   await expect(count).toHaveText('4 of 4 charted students selected');
   await expect(bars).toHaveCount(4);
   await expect(page.locator('#brush-status')).toBeHidden();
+  await expect(explorer.locator('.parallel-active-axes')).toHaveCount(0);
+  await expect(explorer.locator('.parallel-line.is-muted')).toHaveCount(0);
+
+  await dragAxis(page, 'Attendance', 0.45, 0.55);
+  await expect(count).toHaveText('0 of 4 charted students selected');
+  await expect(bars).toHaveCount(0);
+  await explorer.getByRole('button', { name: 'Clear Brushes' }).click();
+  await expect(count).toHaveText('4 of 4 charted students selected');
 
   await brushAttendance();
   await uploadStudents(page, 'replacement.csv', [

@@ -85,6 +85,7 @@ body {
 
 .filters-card {
   display: flex;
+  flex-wrap: wrap;
   align-items: end;
   justify-content: space-between;
   gap: 1rem;
@@ -113,6 +114,10 @@ body {
   flex-wrap: wrap;
   align-items: end;
   gap: 0.75rem;
+}
+
+#reset-filters {
+  white-space: nowrap;
 }
 
 .dashboard-filter {
@@ -333,16 +338,18 @@ body {
 
 .parallel-line.is-selected {
   stroke: #0f766e;
-  stroke-opacity: 0.58;
+  stroke-width: 1.5;
+  stroke-opacity: var(--parallel-selected-opacity, 0.75);
 }
 
 .parallel-line.is-muted {
   stroke: #64748b;
-  stroke-opacity: 0.035;
+  stroke-opacity: var(--parallel-muted-opacity, 0.025);
   pointer-events: none;
 }
 
-.parallel-line:hover {
+.parallel-line:hover,
+.parallel-line.is-selected:hover {
   stroke: #0f172a;
   stroke-width: 2.5;
   stroke-opacity: 1;
@@ -352,11 +359,18 @@ body {
   fill: #1c6bae;
   fill-opacity: 0.18;
   stroke: #15578f;
-  stroke-width: 1.5;
+  stroke-width: 2;
 }
 
 .parallel-brush .handle {
   fill: #15578f;
+}
+
+@media (min-width: 52rem) {
+  .dashboard-controls {
+    display: grid;
+    grid-template-columns: repeat(2, clamp(12rem, 19vw, 15rem)) max-content;
+  }
 }
 
 @media (max-width: 52rem) {
@@ -380,7 +394,7 @@ body {
     justify-items: start;
   }
 
-  .dashboard-filter {
+  .dashboard-controls .dashboard-filter {
     width: 100%;
     flex-basis: auto;
   }

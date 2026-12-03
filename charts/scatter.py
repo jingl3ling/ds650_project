@@ -49,12 +49,15 @@ def create_scatter(students):
         hover_data=["Attendance", "School_Type"],
         labels=LABELS,
         title=TITLE,
-        opacity=0.55,
         category_orders={"Motivation_Level": list(MOTIVATION_COLORS)},
         color_discrete_map=MOTIVATION_COLORS,
     )
     figure.update_traces(
         selector=dict(mode="markers"),
+        marker=dict(
+            size=7 if len(points) <= 250 else 6,
+            opacity=0.68 if len(points) <= 250 else 0.46,
+        ),
         hovertemplate=(
             "Hours studied: %{x:.1f}<br>"
             "Exam score: %{y:.1f}<br>"
