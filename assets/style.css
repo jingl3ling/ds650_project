@@ -1,3 +1,51 @@
+.dashboard-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.75rem;
+}
+
+.dashboard-filter {
+  flex: 0 1 15rem;
+  min-width: 0;
+}
+
+.dashboard-filter label {
+  display: block;
+  margin-bottom: 0.25rem;
+}
+
+.dashboard-controls button {
+  min-height: 2.25rem;
+  padding: 0.25rem 0.75rem;
+  font: inherit;
+}
+
+.summary-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 0.75rem;
+}
+
+.summary-card {
+  padding: 0.75rem 1rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 0.5rem;
+  color: #0f172a;
+  font-family: Inter, Arial, sans-serif;
+}
+
+.summary-card dt {
+  color: #475569;
+  font-size: 0.875rem;
+}
+
+.summary-card dd {
+  margin: 0.25rem 0 0;
+  font-size: 1.5rem;
+  font-weight: 600;
+}
+
 .parallel-coordinates {
   box-sizing: border-box;
   padding: 1rem;

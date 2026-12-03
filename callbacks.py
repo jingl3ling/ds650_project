@@ -5,15 +5,17 @@ import pandas as pd
 from dash import Input, Output, State, no_update
 
 from charts.boxplot import create_boxplot
-from charts.histogram import create_histogram
+from charts.histogram import DEFAULT_BIN_WIDTH, create_histogram
 from charts.scatter import create_scatter, empty_scatter
 from data_utils import NUMERIC_COLUMNS, REQUIRED_COLUMNS, parse_uploaded_csv
 
 
-def filter_students(records, school_type, brush_ranges=None):
+def filter_students(records, school_type, motivation, brush_ranges=None):
     students = pd.DataFrame(records)
     if school_type is not None:
         students = students[students["School_Type"] == school_type]
+    if motivation is not None:
+        students = students[students["Motivation_Level"] == motivation]
     has_brush = False
     if isinstance(brush_ranges, dict):
         for column in NUMERIC_COLUMNS:
@@ -28,6 +30,11 @@ def filter_students(records, school_type, brush_ranges=None):
     if has_brush:
         students = students.dropna(subset=list(NUMERIC_COLUMNS))
     return students
+
+
+def format_mean(values, suffix=""):
+    mean = values.mean()
+    return "—" if pd.isna(mean) else f"{mean:,.1f}{suffix}"
 
 
 def register_callbacks(app):
@@ -56,24 +63,39 @@ def register_callbacks(app):
         Output("school-type", "options"),
         Output("school-type", "value"),
         Output("school-type", "disabled"),
+        Output("motivation-level", "options"),
+        Output("motivation-level", "value"),
+        Output("motivation-level", "disabled"),
+        Output("score-bin-width", "value"),
+        Output("reset-filters", "disabled"),
         Input("student-data", "data"),
+        Input("reset-filters", "n_clicks"),
         prevent_initial_call=True,
     )
-    def update_school_types(records):
+    def reset_filters(records, _reset_clicks):
         school_types = sorted({row["School_Type"] for row in records or [] if row["School_Type"]})
-        return school_types, None, not school_types
+        motivations = {row["Motivation_Level"] for row in records or [] if row["Motivation_Level"]}
+        levels = [level for level in ("Low", "Medium", "High") if level in motivations]
+        levels.extend(sorted(motivations.difference(levels)))
+        return (
+            school_types, None, not school_types,
+            levels, None, not levels,
+            DEFAULT_BIN_WIDTH, not records,
+        )
 
     @app.callback(
         Output("parallel-coordinates", "rows"),
         Output("parallel-coordinates", "ranges"),
         Input("student-data", "data"),
         Input("school-type", "value"),
+        Input("motivation-level", "value"),
+        Input("reset-filters", "n_clicks"),
         prevent_initial_call=True,
     )
-    def update_parallel_coordinates(records, school_type):
+    def update_parallel_coordinates(records, school_type, motivation, _reset_clicks):
         if not records:
             return [], {}
-        students = filter_students(records, school_type)
+        students = filter_students(records, school_type, motivation)
         coordinates = students.loc[:, list(NUMERIC_COLUMNS)]
         return json.loads(coordinates.to_json(orient="records")), {}
 
@@ -82,26 +104,50 @@ def register_callbacks(app):
         Output("family-income-boxplot", "figure"),
         Input("student-data", "data"),
         Input("school-type", "value"),
+        Input("motivation-level", "value"),
         Input("parallel-coordinates", "ranges"),
         prevent_initial_call=True,
     )
-    def update_charts(records, school_type, brush_ranges):
+    def update_charts(records, school_type, motivation, brush_ranges):
         if not records:
             return empty_scatter("Upload a CSV to view the scatter plot."), create_boxplot()
 
-        students = filter_students(records, school_type, brush_ranges)
+        students = filter_students(records, school_type, motivation, brush_ranges)
         return create_scatter(students), create_boxplot(students)
 
     @app.callback(
         Output("exam-score-histogram", "figure"),
         Input("student-data", "data"),
         Input("school-type", "value"),
+        Input("motivation-level", "value"),
         Input("score-bin-width", "value"),
         Input("parallel-coordinates", "ranges"),
         prevent_initial_call=True,
     )
-    def update_histogram(records, school_type, bin_width, brush_ranges):
+    def update_histogram(records, school_type, motivation, bin_width, brush_ranges):
         if not records:
             return create_histogram()
-        students = filter_students(records, school_type, brush_ranges)
+        students = filter_students(records, school_type, motivation, brush_ranges)
         return create_histogram(students, bin_width)
+
+    @app.callback(
+        Output("summary-students", "children"),
+        Output("summary-exam-score", "children"),
+        Output("summary-study-hours", "children"),
+        Output("summary-attendance", "children"),
+        Input("student-data", "data"),
+        Input("school-type", "value"),
+        Input("motivation-level", "value"),
+        Input("parallel-coordinates", "ranges"),
+        prevent_initial_call=True,
+    )
+    def update_summary(records, school_type, motivation, brush_ranges):
+        if not records:
+            return "—", "—", "—", "—"
+        students = filter_students(records, school_type, motivation, brush_ranges)
+        return (
+            f"{len(students):,}",
+            format_mean(students["Exam_Score"]),
+            format_mean(students["Hours_Studied"]),
+            format_mean(students["Attendance"], "%"),
+        )

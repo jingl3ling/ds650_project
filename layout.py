@@ -7,6 +7,13 @@ from data_utils import MAX_CSV_BYTES
 from student_dashboard_components import ParallelCoordinates
 
 
+def summary_card(label, value_id):
+    return html.Div(
+        [html.Dt(label), html.Dd("—", id=value_id)],
+        className="summary-card",
+    )
+
+
 def create_layout():
     return html.Main(
         [
@@ -23,15 +30,49 @@ def create_layout():
             dcc.Store(id="student-data", storage_type="memory"),
             html.Div(
                 [
-                    html.Label("School Type", htmlFor="school-type"),
-                    dcc.Dropdown(
-                        id="school-type",
-                        options=[],
-                        placeholder="All school types",
+                    html.Div(
+                        [
+                            html.Label("School Type", htmlFor="school-type"),
+                            dcc.Dropdown(
+                                id="school-type",
+                                options=[],
+                                placeholder="All school types",
+                                disabled=True,
+                            ),
+                        ],
+                        className="dashboard-filter",
+                    ),
+                    html.Div(
+                        [
+                            html.Label("Motivation Level", htmlFor="motivation-level"),
+                            dcc.Dropdown(
+                                id="motivation-level",
+                                options=[],
+                                placeholder="All motivation levels",
+                                disabled=True,
+                            ),
+                        ],
+                        className="dashboard-filter",
+                    ),
+                    html.Button(
+                        "Reset Filters",
+                        id="reset-filters",
+                        n_clicks=0,
+                        type="button",
                         disabled=True,
                     ),
                 ],
-                style={"maxWidth": "20rem"},
+                className="dashboard-controls",
+            ),
+            html.Dl(
+                [
+                    summary_card("Total Students", "summary-students"),
+                    summary_card("Average Exam Score", "summary-exam-score"),
+                    summary_card("Average Study Hours", "summary-study-hours"),
+                    summary_card("Average Attendance", "summary-attendance"),
+                ],
+                className="summary-grid",
+                **{"aria-label": "Selected student summary"},
             ),
             ParallelCoordinates(id="parallel-coordinates"),
             dcc.Graph(
