@@ -1,5 +1,5 @@
 import { createElement as h, useEffect, useMemo, useRef, useState } from 'react';
-import { axisLeft, brushY, extent, line, scaleLinear, scalePoint, select } from 'd3';
+import { axisLeft, brushY, extent, line, median, scaleLinear, scalePoint, select } from 'd3';
 
 const AXES = [
   { key: 'Hours_Studied', label: 'Hours Studied' },
@@ -22,7 +22,7 @@ function matchesRanges(row, ranges) {
   ));
 }
 
-function drawChart(node, rows, width, publishRanges) {
+function drawChart(node, rows, domains, width, publishRanges) {
   const svg = select(node);
   svg.style('--parallel-opacity', Math.min(0.62, 2.6 / Math.sqrt(rows.length)));
   svg.style('--parallel-muted-opacity', Math.min(0.10, 0.9 / Math.sqrt(rows.length)));
@@ -31,7 +31,7 @@ function drawChart(node, rows, width, publishRanges) {
   const x = scalePoint().domain(AXES.map(({ key }) => key)).range([inset, width - inset]);
   const y = {};
   for (const { key } of AXES) {
-    const [low, high] = extent(rows, (row) => row[key]);
+    const [low, high] = domains[key] ?? extent(rows, (row) => row[key]);
     const domain = low === high ? [low - 0.5, high + 0.5] : [low, high];
     y[key] = scaleLinear().domain(domain).nice().range([BOTTOM, TOP]);
   }
@@ -118,7 +118,9 @@ function drawChart(node, rows, width, publishRanges) {
   };
 }
 
-export function ParallelCoordinates({ id, rows = EMPTY_ROWS, ranges = EMPTY_RANGES, setProps }) {
+export function ParallelCoordinates({
+  id, rows = EMPTY_ROWS, ranges = EMPTY_RANGES, domains = EMPTY_RANGES, setProps,
+}) {
   const svgRef = useRef(null);
   const applyRanges = useRef(null);
   const publishRanges = useRef(null);
@@ -147,36 +149,54 @@ export function ParallelCoordinates({ id, rows = EMPTY_ROWS, ranges = EMPTY_RANG
   useEffect(() => {
     const node = svgRef.current;
     if (!node) return;
-    applyRanges.current = drawChart(node, completeRows, width, (next) => publishRanges.current(next));
+    applyRanges.current = drawChart(node, completeRows, domains, width, (next) => publishRanges.current(next));
     return () => {
       select(node).selectAll('*').remove();
       applyRanges.current = null;
     };
-  }, [completeRows, width]);
+  }, [completeRows, domains, width]);
 
   useEffect(() => {
     applyRanges.current?.(ranges);
-  }, [completeRows, ranges, width]);
+  }, [completeRows, domains, ranges, width]);
 
   const hasBrush = Object.keys(ranges).length > 0;
-  const count = hasBrush
-    ? completeRows.filter((row) => matchesRanges(row, ranges)).length
-    : completeRows.length;
+  const selectedRows = useMemo(() => (
+    hasBrush ? completeRows.filter((row) => matchesRanges(row, ranges)) : completeRows
+  ), [completeRows, hasBrush, ranges]);
+  const insight = useMemo(() => {
+    if (selectedRows.length < 2) return 'Five measures describe each complete student profile.';
+    const attendance = rangeNumber.format(median(selectedRows, (row) => row.Attendance));
+    const hours = rangeNumber.format(median(selectedRows, (row) => row.Hours_Studied));
+    const scope = hasBrush ? 'highlighted' : 'charted';
+    return `Across ${scope} profiles, median attendance is ${attendance}% and median study time is ${hours} hours.`;
+  }, [selectedRows, hasBrush]);
   const activeAxisRanges = AXES
     .filter(({ key }) => Object.hasOwn(ranges, key))
     .map(({ key, label }) => {
       const [low, high] = ranges[key];
-      return `${label} ${rangeNumber.format(low)}–${rangeNumber.format(high)}`;
+      const unit = key === 'Attendance' ? '%' : '';
+      return h('span', { key, title: `${label}: ${low}${unit} to ${high}${unit}, inclusive` },
+        `${label} ${rangeNumber.format(low)}${unit}–${rangeNumber.format(high)}${unit}`);
     });
 
-  return h('section', { id, className: 'parallel-coordinates' },
-    h('h2', null, 'Student Performance Explorer'),
+  return h('section', { id, className: 'parallel-coordinates', 'aria-labelledby': `${id}-heading` },
+    h('div', { className: 'chart-card-header' },
+      h('div', { className: 'chart-card-intro' },
+        h('h2', { id: `${id}-heading` }, 'Student Performance Explorer'),
+        h('p', { className: 'chart-insight' }, insight),
+        h('details', { className: 'chart-help' },
+          h('summary', null, 'How to read'),
+          h('p', null, 'Each line traces one student across five axes. Hover over a line for its values. '
+            + 'Highlighted lines have all five values and match every brushed range, including both endpoints. '
+            + 'They feed the other charts and summary while brushing. Dimmed lines show the other charted students.'),
+        ),
+      ),
+    ),
     hasRows
       ? h('div', null,
-        h('p', { id: `${id}-instructions` },
-          'Each line traces one student’s values across five axes. Hover over a line for its values. '
-          + 'Drag along an axis to select a range. Students must match every brushed range to appear '
-          + 'in the other charts and summary. Use Clear Brushes to remove all ranges.'),
+        h('p', { id: `${id}-instructions`, className: 'chart-instruction' },
+          'Drag along one or more axes to filter the other charts.'),
         h('div', { className: 'parallel-controls' },
           h('button', {
             type: 'button',
@@ -184,9 +204,10 @@ export function ParallelCoordinates({ id, rows = EMPTY_ROWS, ranges = EMPTY_RANG
             onClick: () => setProps?.({ ranges: {} }),
           }, 'Clear Brushes'),
           h('span', { role: 'status' },
-            `${count.toLocaleString('en-US')} of ${completeRows.length.toLocaleString('en-US')} charted students selected`),
+            `${selectedRows.length.toLocaleString('en-US')} of ${completeRows.length.toLocaleString('en-US')} charted students selected`),
           hasBrush && h('span', { className: 'parallel-active-axes' },
-            `Brushed ranges (approx.): ${activeAxisRanges.join(' · ')}`),
+            'Brushed ranges (approx.): ',
+            activeAxisRanges.map((range, index) => index ? [' · ', range] : range)),
         ),
         h('svg', {
           ref: svgRef,
@@ -196,10 +217,11 @@ export function ParallelCoordinates({ id, rows = EMPTY_ROWS, ranges = EMPTY_RANG
           'aria-describedby': `${id}-instructions`,
         }),
       )
-      : h('p', { role: 'status' }, rows.length
-        ? 'No complete student profiles to display.'
-        : 'Upload a CSV or select a school type with student data.'),
+      : h('p', { role: 'status', className: 'chart-instruction' }, rows.length
+        ? 'No complete student profiles match the current filters.'
+        : 'No students match the current filters.'),
     completeRows.length < rows.length
-      && h('p', null, 'This chart uses students with values on all five axes.'),
+      && h('p', { className: 'parallel-omissions' }, `${(rows.length - completeRows.length).toLocaleString('en-US')} students `
+        + 'in the current filters are omitted here because they lack one or more axis values.'),
   );
 }

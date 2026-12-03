@@ -16,14 +16,15 @@ class ParallelCoordinates(Component):
 
     _namespace = "student_dashboard_components"
     _type = "ParallelCoordinates"
-    _prop_names = ["id", "rows", "ranges"]
+    _prop_names = ["id", "rows", "ranges", "domains"]
     _valid_wildcard_attributes = []
     available_properties = _prop_names
     available_wildcard_properties = []
 
-    def __init__(self, id, rows=None, ranges=None):
+    def __init__(self, id, rows=None, ranges=None, domains=None):
         super().__init__(
             id=id,
             rows=[] if rows is None else rows,
             ranges={} if ranges is None else ranges,
+            domains={} if domains is None else domains,
         )

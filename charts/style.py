@@ -1,6 +1,12 @@
 """Shared presentation for the dashboard's Plotly charts."""
 
 
+def padded_range(values):
+    low, high = float(values.min()), float(values.max())
+    padding = max((high - low) * 0.05, 0.5)
+    return [low - padding, high + padding]
+
+
 def style_chart(figure, scatter=False):
     figure.update_layout(
         title=None,

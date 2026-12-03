@@ -21,10 +21,10 @@ body {
 
 .dashboard-shell {
   box-sizing: border-box;
-  width: 100%;
-  max-width: 84rem;
+  width: 96%;
+  max-width: 1600px;
   margin: 0 auto;
-  padding: clamp(1rem, 3vw, 2.5rem);
+  padding: clamp(1rem, 3vw, 2.5rem) 0;
 }
 
 .dashboard-header {
@@ -170,7 +170,7 @@ body {
   background: var(--blue-dark);
 }
 
-.dashboard-shell :is(a, button):focus-visible {
+.dashboard-shell :is(a, button, summary):focus-visible {
   outline: 2px solid var(--blue);
   outline-offset: 3px;
 }
@@ -219,6 +219,15 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+.summary-comparison {
+  display: block;
+  margin-top: 0.25rem;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+
 .chart-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -243,9 +252,41 @@ body {
   flex-basis: 10rem;
 }
 
-.chart-card-header p {
-  max-width: 60ch;
+.chart-card-intro {
+  flex: 1 1 22rem;
+  min-width: 0;
+}
+
+.chart-insight {
   margin: 0.375rem 0 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.chart-help {
+  margin-top: 0.25rem;
+  font-size: 0.875rem;
+}
+
+.chart-help summary {
+  width: fit-content;
+  padding: 0.125rem 0;
+  color: var(--blue-dark);
+  cursor: pointer;
+}
+
+.chart-help p {
+  max-width: 68ch;
+  margin: 0.25rem 0 0;
+  padding: 0.5rem 0.75rem;
+  border-left: 2px solid var(--border);
+  background: var(--page);
+  color: var(--muted);
+}
+
+.chart-instruction,
+.parallel-omissions {
+  margin: 0.5rem 0;
   color: var(--muted);
   font-size: 0.875rem;
 }
@@ -259,9 +300,27 @@ body {
   height: 18rem;
 }
 
-.interpretation-card p {
-  max-width: 66ch;
-  margin: 0.5rem 0 0;
+.data-notes-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem 1rem;
+  margin: 0.625rem 0 0;
+  font-size: 0.875rem;
+}
+
+.data-notes-full {
+  grid-column: 1 / -1;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.data-notes-grid dt {
+  font-weight: 600;
+}
+
+.data-notes-grid dd,
+.data-notes-grid p {
+  margin: 0.25rem 0 0;
   color: var(--muted);
 }
 
@@ -269,11 +328,6 @@ body {
   box-sizing: border-box;
   min-width: 0;
   scroll-margin-top: 1rem;
-}
-
-.parallel-coordinates p {
-  margin: 0.5rem 0;
-  color: var(--muted);
 }
 
 .parallel-coordinates svg {
@@ -374,7 +428,8 @@ body {
 }
 
 @media (max-width: 52rem) {
-  .chart-grid {
+  .chart-grid,
+  .data-notes-grid {
     grid-template-columns: minmax(0, 1fr);
   }
 

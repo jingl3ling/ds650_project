@@ -21,7 +21,7 @@ Design references: [Munzner, *Visualization Analysis and Design*](https://www.cs
 
 ## Dashboard layout and visual language
 
-Start with the title, research context, dataset source link, and CSV upload. Show shared filters and the KPI row once an upload passes validation. Keep the active brush indicator beside the shared controls and link it to the explorer. End with brief interpretation notes on data coverage, outliers, and the scope of conclusions.
+Start with the title, research context, dataset source link, and CSV upload. Show shared filters and the KPI row once an upload passes validation. Keep the active brush indicator beside the shared controls and link it to the explorer. End with a compact **Data Notes & Limitations** card that separates full-upload interpretation, missing data, outliers, and generalizability.
 
 ### Dashboard Chart Layout
 
@@ -29,7 +29,10 @@ Start with the title, research context, dataset source link, and CSV upload. Sho
 2. **Second row:** Give Chart 3 (histogram) its own row, with a compact height and room for the bin-width control and axes.
 3. **Third row:** Give Chart 4 (custom D3 parallel coordinates) the full available dashboard width on desktop so its five axes can be read and brushed comfortably.
 
-Stack the charts in the same order on narrow screens. Allow axis headings and legends to wrap. Keep cards within the viewport, with consistent spacing, padding, and type. Give each chart the height its labels and marks require.
+Center the dashboard at 96% of the viewport width, capped at 1,600 px. Stack the charts in the same order in a single column on narrow screens. Allow axis headings and legends to wrap. Keep cards within the viewport, with consistent spacing, padding, and type. Give each chart the height its labels and marks require.
+
+- Put one concise insight or neutral summary directly under each chart title. Let it wrap naturally on narrow screens. Use the chart's eligible selection: paired study hours and scores for the scatter's linear association, eligible group medians for the box plot, the most populated interval at the current width for the histogram, and medians of study hours and attendance among charted or highlighted profiles for the explorer. Use neutral summaries for empty, sparse, or undefined comparisons.
+- Put encoding details and secondary instructions in a keyboard- and touch-operable **How to read** disclosure. Keep the explorer's primary drag instruction visible and separate from the insight. Retain chart legends, axes, hover values, and plot interactions.
 
 - Use white chart surfaces, a light neutral background, dark text, and low-emphasis gridlines. Use the current Inter/Arial font stack without requiring a font download.
 - Retain the scatter's motivation mapping: Low `#A23A69`, Medium `#1C6BAE`, High `#11816E`, Unknown `#747B85`. Keep the mapping and legend order stable after filtering. Use category names in the legend and tooltips. Hue distinguishes groups; position communicates the numerical values.
@@ -41,7 +44,7 @@ Stack the charts in the same order on narrow screens. Allow axis headings and le
 ### Chart 1: Study Hours vs. Exam Scores (Plotly scatter)
 
 - **What and why:** Use paired `Hours_Studied` and `Exam_Score` values to examine the direction, spread, and exceptions in their association. Use `Motivation_Level` as context.
-- **How:** One point per eligible record. Horizontal and vertical position encode the original measurements. Hue encodes motivation level. A distinct linear fit summarizes all plotted students in the current global and brush selection. Plotly legend toggles change visibility only, so explain the fit's scope in the chart note or legend. A time-series line would imply an ordering the records do not have.
+- **How:** One point per eligible record. Horizontal and vertical position encode the original measurements. Hue encodes motivation level. A distinct linear fit summarizes all plotted students in the current global and brush selection. The disclosure explains that Plotly legend toggles change visibility only and describes coincident points. A time-series line would imply an ordering the records do not have.
 - **Effectiveness:** Start with the implemented small, semi-transparent marks. Check the full upload and a small filtered cohort to balance overlap and point visibility. Keep exact coordinates, and explain that coincident points may represent multiple students. The trend line should remain distinguishable and use the full eligible selection.
 - **Reading values:** Show study hours, exam score, attendance, motivation, and school type on hover. Check that every legend item fits at narrow widths and that the line is omitted when the selected study hours have no variation.
 
@@ -49,21 +52,21 @@ Stack the charts in the same order on narrow screens. Allow axis headings and le
 
 - **What and why:** Use income group and exam score to compare median, spread, and unusual observations across Low, Medium, and High. A chart of group means would conceal within-group variation.
 - **How:** Fix the income group order on the horizontal axis and use one shared score scale vertically. The box spans Q1–Q3 with a distinct median line. Use the current linear quartile calculation and the default Plotly 1.5×IQR outlier rule. Whiskers reach the most extreme observed values within the fences, with more distant observations shown as separate points. [Plotly box trace reference](https://plotly.com/python/reference/box/)
-- **Effectiveness:** Keep the median, box edges, whiskers, and outlier points visually distinct. Hover should identify Q1, median, and Q3, and report the actual score for an outlier. A group count in a label or nearby summary is a follow-up design target for interpreting uneven or sparse groups.
+- **Effectiveness:** Keep the median, box edges, whiskers, and outlier points visually distinct. Hover should identify Q1, median, and Q3, and report the actual score for an outlier. Include group counts with the income labels and explain whiskers and outliers in the disclosure.
 - **Expressiveness:** Describe outliers as unusual within a group. Keep source scores visible, including values above 100 when the uploaded data contains them. Disclose when records are omitted because income or score is missing.
 
 ### Chart 3: Exam Score Distribution (Plotly histogram)
 
 - **What and why:** Use the available exam scores in the selected cohort to identify where scores cluster, how broadly they spread, and where the tails lie.
 - **How:** Use a numeric score axis with equal-width bins and a count axis that starts at zero. Bar height represents student count. Keep the current default of 5 score points and options of 1, 2, 5, and 10. Bin boundaries stay aligned to the same score multiples at a given width. The lower edge is included and the upper edge excluded, such as `65 to <70`.
-- **Effectiveness:** Start at 5 points for the demo to show the overall distribution. Use finer bins to inspect concentrations and wider bins to summarize more broadly. Keep bin width fixed when comparing filtered cohorts, and use the selected count to put changing bar heights in context. Show the exact interval and count on hover. Check that the sum of bin counts equals the selected records with valid exam scores.
+- **Effectiveness:** Start at 5 points for the demo to show the overall distribution. Use finer bins to inspect concentrations and wider bins to summarize more broadly. At a fixed bin width, keep the score axis stable across selections from the same upload. Set the count axis from zero to just above the tallest bar in the current selection so small cohorts remain legible. Compare counts across selections using axis labels or hover values. Check that the sum of bin counts equals the selected records with valid exam scores.
 
 ### Chart 4: Student Performance Explorer (custom React/D3 parallel coordinates)
 
 - **What and why:** Use complete profiles of study hours, attendance, sleep hours, previous scores, and exam score to find combinations of values and see how a selected cohort differs across the dashboard.
 - **How:** Draw one polyline per complete record through five independently scaled numerical axes in this order: Hours Studied, Attendance (%), Sleep Hours, Previous Scores, Exam Score. Vertical position has meaning within its own axis. Read magnitudes from the axis ticks. Profiles and range intersections are the main task here; Chart 1 provides the more precise pairwise comparison.
 - **Effectiveness:** The current component reduces base line opacity as the number of profiles grows. Keep the five axes and tick labels visible through dense areas. Emphasize hovered and selected lines and mute the remaining lines so the view retains context. Show brush bands, the selected count out of charted students, and a top-of-page indicator of the brushed axes. Check that an empty brush result reads as zero selected and can be cleared.
-- **Expressiveness:** D3 publishes inclusive numeric ranges by dimension. A record must satisfy all active ranges and have values on all five axes. Keep these rules identical in the explorer and Dash callbacks. If display-only sampling is introduced later, disclose it and compute selection and summaries from the full eligible cohort. Numeric range labels or a keyboard-operable range alternative are accessibility follow-ups.
+- **Expressiveness:** D3 publishes inclusive numeric ranges by dimension. A record must satisfy all active ranges and have values on all five axes. Keep these rules identical in the explorer and Dash callbacks. Show readable range labels and disclose which profiles are highlighted or omitted. If display-only sampling is introduced later, disclose it and compute selection and summaries from the full eligible cohort. A keyboard-operable range alternative is an accessibility follow-up.
 
 ## Cross-chart interaction and data states
 
@@ -71,11 +74,12 @@ Stack the charts in the same order on narrow screens. Allow axis headings and le
 - **Clear Brushes** restores the globally filtered cohort. **Reset Filters** restores all records in the active upload and five-point bins. A valid replacement upload resets the dashboard. Changing a global filter clears the previous brush so its ranges cannot silently apply to the new cohort.
 - Before any valid upload, show the upload prompt. Show a status while validating. If a replacement fails, report the problem and keep the last valid dataset. For a zero-match selection, show zero students, display unavailable averages as em dashes, and leave a clear way to reset.
 - Without a brush, individual charts use the records with the fields they need, and each KPI average uses available values for its metric. The student count includes all rows in the current selection. Use the complete-profile count in the explorer to make any denominator difference visible. Preserve unusual scores and document any future exclusion or axis-range adjustment.
+- The KPI reference is the full valid upload. Show the selected value and its difference from that reference, using percentage points for attendance differences. Use a shared exam-score range for the scatter and box plot, aligned histogram bins with a selection-scaled count axis, and full complete-profile extents on the explorer axes.
 - Describe findings as associations in the uploaded records and discuss sampling and provenance before generalizing. Verify the publisher's license before public redistribution.
 
 ## Acceptance for the 6–8 minute presentation
 
-1. On a laptop/projector and on a narrow screen, check that each title, axis label, tick label, legend item, control, and chart-specific tooltip is legible. Verify keyboard access and visible focus for upload, selectors, bin width, reset, and brush clearing. Check color contrast and use labels, outlines, or counts to communicate selection. Track any browser or accessibility gaps as open items.
+1. On a laptop/projector and on a narrow screen, check that each title, insight, axis label, tick label, legend item, control, and chart-specific tooltip is legible. Verify keyboard access and visible focus for upload, selectors, bin width, reset, brush clearing, and the chart disclosures. Check color contrast and use labels, outlines, or counts to communicate selection. Track any browser or accessibility gaps as open items.
 2. Upload the sample CSV from a fresh session. Read the student count and show one finding each about association, group spread, and overall distribution. Distinguish a median from an average and a bin count from a percentage.
 3. Brush a documented range in the explorer, state which filters and profile requirements define the cohort, then show a specific change in another chart and a KPI. Clear the brush and reset filters so the audience can see the difference. Rehearse an empty-selection recovery and verify the full sequence fits the allotted time.
 

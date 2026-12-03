@@ -38,10 +38,13 @@ class DashboardTests(unittest.TestCase):
         result = self.client.post(
             "/_dash-update-component",
             json={
-                "output": "..study-hours-scatter.figure...family-income-boxplot.figure..",
+                "output": "..study-hours-scatter.figure...family-income-boxplot.figure"
+                          "...scatter-card-insight.children...boxplot-card-insight.children..",
                 "outputs": [
                     {"id": "study-hours-scatter", "property": "figure"},
                     {"id": "family-income-boxplot", "property": "figure"},
+                    {"id": "scatter-card-insight", "property": "children"},
+                    {"id": "boxplot-card-insight", "property": "children"},
                 ],
                 "inputs": [
                     {"id": "student-data", "property": "data", "value": records},
@@ -90,6 +93,14 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual([trace["name"] for trace in traces], ["High", "Linear Trend"])
         self.assertEqual(traces[-1]["x"], [10, 20])
         self.assertEqual(traces[-1]["y"], [60, 80])
+        unfiltered = self.update_charts(records, None)
+        for chart_id in ("study-hours-scatter", "family-income-boxplot"):
+            self.assertEqual(
+                charts[chart_id]["figure"]["layout"]["yaxis"]["range"],
+                unfiltered[chart_id]["figure"]["layout"]["yaxis"]["range"],
+            )
+        self.assertIn("across 3 students", unfiltered["scatter-card-insight"]["children"])
+        self.assertIn("students with both values", charts["scatter-card-insight"]["children"])
 
     def test_boxplot_groups_filtered_scores_by_family_income(self):
         response = self.upload_csv(
@@ -117,8 +128,11 @@ class DashboardTests(unittest.TestCase):
         result = self.client.post(
             "/_dash-update-component",
             json={
-                "output": "exam-score-histogram.figure",
-                "outputs": {"id": "exam-score-histogram", "property": "figure"},
+                "output": "..exam-score-histogram.figure...histogram-card-insight.children..",
+                "outputs": [
+                    {"id": "exam-score-histogram", "property": "figure"},
+                    {"id": "histogram-card-insight", "property": "children"},
+                ],
                 "inputs": [
                     {"id": "student-data", "property": "data", "value": records},
                     {"id": "school-type", "property": "value", "value": school_type},
@@ -143,10 +157,19 @@ class DashboardTests(unittest.TestCase):
             "13,85,7,80,,Medium,Public,Low\n"
         )
         records = response["student-data"]["data"]
-        bars = self.update_histogram(records, "Public", 5)["data"][0]
+        histogram = self.update_histogram(records, "Public", 5)
+        bars = histogram["data"][0]
         self.assertEqual(bars["customdata"], ["65 to <70", "70 to <75"])
         self.assertEqual(bars["y"], [1, 2])
         self.assertEqual(bars["width"], 5)
+        self.assertEqual(histogram["layout"]["xaxis"]["range"], [65, 105])
+        self.assertEqual(histogram["layout"]["yaxis"]["range"], [0, 2.1])
+
+        brushed = self.update_histogram(records, "Public", 5, {"Exam_Score": [69, 69]})
+        self.assertEqual(brushed["data"][0]["y"], [1])
+        self.assertEqual(brushed["layout"]["xaxis"]["range"], [65, 105])
+        self.assertEqual(brushed["layout"]["yaxis"]["range"], [0, 1.05])
+        self.assertEqual(brushed["layout"]["yaxis"]["dtick"], 1)
 
         bars = self.update_histogram(records, "Public", 10)["data"][0]
         self.assertEqual(bars["customdata"], ["60 to <70", "70 to <80"])
@@ -175,16 +198,17 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual(charts["family-income-boxplot"]["figure"]["data"][0]["y"], [80])
         self.assertEqual(self.update_histogram(records, "Public", 5, ranges)["data"][0]["y"], [1])
 
-    def update_summary(self, records, school_type, motivation, ranges=None):
+    def update_summary(self, records, school_type, motivation, ranges=None, comparisons=False):
         metrics = [
             "summary-students", "summary-exam-score",
             "summary-study-hours", "summary-attendance",
         ]
+        outputs = metrics + [f"{metric}-comparison" for metric in metrics] + ["brush-status"]
         result = self.client.post(
             "/_dash-update-component",
             json={
-                "output": ".." + "...".join(f"{metric}.children" for metric in metrics) + "..",
-                "outputs": [{"id": metric, "property": "children"} for metric in metrics],
+                "output": ".." + "...".join(f"{metric}.children" for metric in outputs) + "..",
+                "outputs": [{"id": metric, "property": "children"} for metric in outputs],
                 "inputs": [
                     {"id": "student-data", "property": "data", "value": records},
                     {"id": "school-type", "property": "value", "value": school_type},
@@ -196,7 +220,7 @@ class DashboardTests(unittest.TestCase):
         )
         self.assertEqual(result.status_code, 200)
         response = result.get_json()["response"]
-        return [response[metric]["children"] for metric in metrics]
+        return [response[metric]["children"] for metric in (outputs[4:8] if comparisons else metrics)]
 
     def test_summary_matches_charts_and_skips_missing_values_in_averages(self):
         response = self.upload_csv(
@@ -211,15 +235,40 @@ class DashboardTests(unittest.TestCase):
         records = response["student-data"]["data"]
         self.assertEqual(
             self.update_summary(records, "Public", "High"),
-            ["3", "70.0", "17.3", "80.0%"],
+            ["3", "70.00", "17.3", "80.0%"],
         )
         ranges = {"Attendance": [80, 100]}
         self.assertEqual(
             self.update_summary(records, "Public", "High", ranges),
-            ["1", "80.0", "20.0", "85.0%"],
+            ["1", "80.00", "20.0", "85.0%"],
         )
+        self.assertEqual(self.update_summary(records, "Public", "High", comparisons=True), [
+            "Full upload: 5 · Change: -2",
+            "Full upload: 82.75 · Change: -12.75 pts",
+            "Full upload: 18.0 · Change: -0.7 h",
+            "Full upload: 85.0% · Change: -5.0 pp",
+        ])
+        self.assertEqual(self.update_summary(records, "Public", "High", ranges, comparisons=True), [
+            "Full upload: 5 · Change: -4",
+            "Full upload: 82.75 · Change: -2.75 pts",
+            "Full upload: 18.0 · Change: +2.0 h",
+            "Full upload: 85.0% · Change: 0.0 pp",
+        ])
         charts = self.update_charts(records, "Public", ranges, motivation="High")
         self.assertEqual(charts["family-income-boxplot"]["figure"]["data"][0]["y"], [80])
         histogram = self.update_histogram(records, "Public", 5, ranges, motivation="High")
         self.assertEqual(histogram["data"][0]["customdata"], ["80 to <85"])
         self.assertEqual(self.update_summary(records, "Private", "Low"), ["0", "—", "—", "—"])
+        self.assertEqual(
+            self.update_summary(records, "Private", "Low", comparisons=True)[1],
+            "Full upload: 82.75 · Change: —",
+        )
+        replacement = self.upload_csv(
+            "Hours_Studied,Attendance,Sleep_Hours,Previous_Scores,Exam_Score,"
+            "Motivation_Level,School_Type,Family_Income\n"
+            "12,85,7,74,95,High,Public,Medium\n"
+        )["student-data"]["data"]
+        self.assertEqual(
+            self.update_summary(replacement, None, None, comparisons=True)[1],
+            "Full upload: 95.00 · Change: 0.00 pts",
+        )

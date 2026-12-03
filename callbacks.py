@@ -1,4 +1,3 @@
-import json
 from math import isfinite
 
 import pandas as pd
@@ -7,35 +6,69 @@ from dash import Input, Output, State, html, no_update
 from charts.boxplot import create_boxplot
 from charts.histogram import DEFAULT_BIN_WIDTH, create_histogram
 from charts.scatter import create_scatter, empty_scatter
-from charts.style import style_chart
+from charts.style import padded_range, style_chart
 from data_utils import NUMERIC_COLUMNS, REQUIRED_COLUMNS, parse_uploaded_csv
+from interpretation import (
+    BOX_SUMMARY, SCATTER_SUMMARY, box_insight, describe_patterns, histogram_insight, scatter_insight,
+)
 
 
-def filter_students(records, school_type, motivation, brush_ranges=None):
-    students = pd.DataFrame(records)
+def valid_brush_ranges(ranges):
+    if not isinstance(ranges, dict):
+        return {}
+    return {
+        column: bounds
+        for column in NUMERIC_COLUMNS
+        if isinstance(bounds := ranges.get(column), list)
+        and len(bounds) == 2
+        and all(type(value) in (int, float) and isfinite(value) for value in bounds)
+        and bounds[0] <= bounds[1]
+    }
+
+
+def filter_students(students, school_type, motivation, brush_ranges=None):
     if school_type is not None:
         students = students[students["School_Type"] == school_type]
     if motivation is not None:
         students = students[students["Motivation_Level"] == motivation]
-    has_brush = False
-    if isinstance(brush_ranges, dict):
-        for column in NUMERIC_COLUMNS:
-            bounds = brush_ranges.get(column)
-            if not isinstance(bounds, list) or len(bounds) != 2:
-                continue
-            if not all(type(value) in (int, float) and isfinite(value) for value in bounds):
-                continue
-            low, high = bounds
-            students = students[students[column].between(low, high)]
-            has_brush = True
-    if has_brush:
+    ranges = valid_brush_ranges(brush_ranges)
+    for column, (low, high) in ranges.items():
+        students = students[students[column].between(low, high)]
+    if ranges:
         students = students.dropna(subset=list(NUMERIC_COLUMNS))
     return students
 
 
-def format_mean(values, suffix=""):
-    mean = values.mean()
-    return "—" if pd.isna(mean) else f"{mean:,.1f}{suffix}"
+def mean_comparison(selected, full, decimals, unit, delta_unit):
+    selected_mean, full_mean = selected.mean(), full.mean()
+    value = "—" if pd.isna(selected_mean) else f"{selected_mean:,.{decimals}f}{unit}"
+    baseline = "—" if pd.isna(full_mean) else f"{full_mean:,.{decimals}f}{unit}"
+    if pd.isna(selected_mean) or pd.isna(full_mean):
+        return value, f"Full upload: {baseline} · Change: —"
+
+    change = round(selected_mean - full_mean, decimals)
+    delta = f"{change:+,.{decimals}f}" if change else f"{0:.{decimals}f}"
+    return value, f"Full upload: {baseline} · Change: {delta}{delta_unit}"
+
+
+def brush_description(ranges):
+    if not ranges:
+        return "D3 brush: None."
+    parts = ["D3 brush (approx., all ranges apply): "]
+    for column, (low, high) in ranges.items():
+        if len(parts) > 1:
+            parts.append(" · ")
+        unit = "%" if column == "Attendance" else ""
+        name = column.replace("_", " ")
+        parts.append(html.Span(
+            f"{name} {low:.4g}{unit}–{high:.4g}{unit}",
+            title=f"{name}: {low}{unit} to {high}{unit}, inclusive",
+        ))
+    return [*parts, ". ", html.A("Review selection", href="#parallel-coordinates")]
+
+
+def serialize_records(frame):
+    return frame.astype(object).where(frame.notna(), None).to_dict("records")
 
 
 def register_callbacks(app):
@@ -60,7 +93,7 @@ def register_callbacks(app):
             return no_update, f"Upload failed. {error} The current dataset has not changed."
 
         chart_data = students.loc[:, list(REQUIRED_COLUMNS)]
-        records = json.loads(chart_data.to_json(orient="records"))
+        records = serialize_records(chart_data)
         status = f"Loaded {filename} ({len(students):,} rows, {len(students.columns)} columns)."
         return records, status
 
@@ -90,22 +123,17 @@ def register_callbacks(app):
         )
 
     @app.callback(
-        Output("brush-status", "children"),
-        Input("parallel-coordinates", "ranges"),
+        Output("upload-interpretation", "children"),
+        Input("student-data", "data"),
         prevent_initial_call=True,
     )
-    def show_active_brush(ranges):
-        axes = [column.replace("_", " ") for column in NUMERIC_COLUMNS if column in (ranges or {})]
-        if not axes:
-            return None
-        return [
-            f"Active brush: {', '.join(axes)}. ",
-            html.A("Review selection", href="#parallel-coordinates"),
-        ]
+    def update_interpretation(records):
+        return [html.P(pattern) for pattern in describe_patterns(pd.DataFrame(records))] if records else []
 
     @app.callback(
         Output("parallel-coordinates", "rows"),
         Output("parallel-coordinates", "ranges"),
+        Output("parallel-coordinates", "domains"),
         Input("student-data", "data"),
         Input("school-type", "value"),
         Input("motivation-level", "value"),
@@ -114,14 +142,22 @@ def register_callbacks(app):
     )
     def update_parallel_coordinates(records, school_type, motivation, _reset_clicks):
         if not records:
-            return [], {}
-        students = filter_students(records, school_type, motivation)
+            return [], {}, {}
+        full = pd.DataFrame(records)
+        students = filter_students(full, school_type, motivation)
         coordinates = students.loc[:, list(NUMERIC_COLUMNS)]
-        return json.loads(coordinates.to_json(orient="records")), {}
+        complete = full.dropna(subset=list(NUMERIC_COLUMNS))
+        domains = {
+            column: [float(complete[column].min()), float(complete[column].max())]
+            for column in NUMERIC_COLUMNS
+        } if not complete.empty else {}
+        return serialize_records(coordinates), {}, domains
 
     @app.callback(
         Output("study-hours-scatter", "figure"),
         Output("family-income-boxplot", "figure"),
+        Output("scatter-card-insight", "children"),
+        Output("boxplot-card-insight", "children"),
         Input("student-data", "data"),
         Input("school-type", "value"),
         Input("motivation-level", "value"),
@@ -130,16 +166,26 @@ def register_callbacks(app):
     )
     def update_charts(records, school_type, motivation, brush_ranges):
         if records:
-            students = filter_students(records, school_type, motivation, brush_ranges)
+            full = pd.DataFrame(records)
+            students = filter_students(full, school_type, motivation, brush_ranges)
             scatter = create_scatter(students)
             boxplot = create_boxplot(students)
+            score_range = padded_range(full["Exam_Score"])
+            if scatter.data:
+                scatter.update_xaxes(range=padded_range(full["Hours_Studied"]))
+                scatter.update_yaxes(range=score_range)
+            if boxplot.data:
+                boxplot.update_yaxes(range=score_range)
+            scatter_note, box_note = scatter_insight(students), box_insight(students)
         else:
             scatter = empty_scatter("Upload a CSV to view the scatter plot.")
             boxplot = create_boxplot()
-        return style_chart(scatter, scatter=True), style_chart(boxplot)
+            scatter_note, box_note = SCATTER_SUMMARY, BOX_SUMMARY
+        return style_chart(scatter, scatter=True), style_chart(boxplot), scatter_note, box_note
 
     @app.callback(
         Output("exam-score-histogram", "figure"),
+        Output("histogram-card-insight", "children"),
         Input("student-data", "data"),
         Input("school-type", "value"),
         Input("motivation-level", "value"),
@@ -148,16 +194,24 @@ def register_callbacks(app):
         prevent_initial_call=True,
     )
     def update_histogram(records, school_type, motivation, bin_width, brush_ranges):
-        if not records:
-            return style_chart(create_histogram())
-        students = filter_students(records, school_type, motivation, brush_ranges)
-        return style_chart(create_histogram(students, bin_width))
+        if records:
+            full = pd.DataFrame(records)
+            students = filter_students(full, school_type, motivation, brush_ranges)
+            histogram = create_histogram(students, bin_width, full["Exam_Score"])
+        else:
+            histogram = create_histogram()
+        return style_chart(histogram), histogram_insight(histogram)
 
     @app.callback(
         Output("summary-students", "children"),
         Output("summary-exam-score", "children"),
         Output("summary-study-hours", "children"),
         Output("summary-attendance", "children"),
+        Output("summary-students-comparison", "children"),
+        Output("summary-exam-score-comparison", "children"),
+        Output("summary-study-hours-comparison", "children"),
+        Output("summary-attendance-comparison", "children"),
+        Output("brush-status", "children"),
         Input("student-data", "data"),
         Input("school-type", "value"),
         Input("motivation-level", "value"),
@@ -166,11 +220,22 @@ def register_callbacks(app):
     )
     def update_summary(records, school_type, motivation, brush_ranges):
         if not records:
-            return "—", "—", "—", "—"
-        students = filter_students(records, school_type, motivation, brush_ranges)
+            return ("—",) * 4 + (None,) * 5
+        full = pd.DataFrame(records)
+        ranges = valid_brush_ranges(brush_ranges)
+        students = filter_students(full, school_type, motivation, ranges)
+        selected_count = len(students)
+        count_change = selected_count - len(full)
+        score, score_comparison = mean_comparison(students.Exam_Score, full.Exam_Score, 2, "", " pts")
+        hours, hours_comparison = mean_comparison(students.Hours_Studied, full.Hours_Studied, 1, "", " h")
+        attendance, attendance_comparison = mean_comparison(students.Attendance, full.Attendance, 1, "%", " pp")
+        criteria = html.Div(
+            f"School Type: {school_type or 'All'} · Motivation Level: {motivation or 'All'}"
+            f" · Selected: {selected_count:,} of {len(full):,} students"
+        )
         return (
-            f"{len(students):,}",
-            format_mean(students["Exam_Score"]),
-            format_mean(students["Hours_Studied"]),
-            format_mean(students["Attendance"], "%"),
+            f"{selected_count:,}", score, hours, attendance,
+            f"Full upload: {len(full):,} · Change: {count_change:,}",
+            score_comparison, hours_comparison, attendance_comparison,
+            [criteria, html.Div(brush_description(ranges))],
         )

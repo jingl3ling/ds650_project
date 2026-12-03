@@ -5,12 +5,19 @@ from charts.histogram import BIN_WIDTHS, DEFAULT_BIN_WIDTH, TITLE as HISTOGRAM_T
 from charts.scatter import TITLE as SCATTER_TITLE, empty_scatter
 from charts.style import style_chart
 from data_utils import MAX_CSV_BYTES
+from interpretation import BOX_SUMMARY, HISTOGRAM_SUMMARY, SCATTER_SUMMARY
 from student_dashboard_components import ParallelCoordinates
 
 
 def summary_card(label, value_id):
     return html.Div(
-        [html.Dt(label), html.Dd("—", id=value_id)],
+        [
+            html.Dt(label),
+            html.Dd([
+                html.Span("—", id=value_id),
+                html.Span(id=f"{value_id}-comparison", className="summary-comparison"),
+            ]),
+        ],
         className="summary-card",
     )
 
@@ -25,11 +32,19 @@ def dropdown_field(label, control_id, **dropdown_props):
     )
 
 
-def plot_card(card_id, title, graph_id, figure, control=None, description=None):
+def plot_card(card_id, title, graph_id, figure, summary, guide, control=None):
     heading_id = f"{card_id}-heading"
-    heading = html.H2(title, id=heading_id)
-    if description:
-        heading = html.Div([heading, html.P(description)])
+    heading = html.Div(
+        [
+            html.H2(title, id=heading_id),
+            html.P(summary, id=f"{card_id}-insight", className="chart-insight"),
+            html.Details(
+                [html.Summary("How to read"), html.P(guide)],
+                className="chart-help",
+            ),
+        ],
+        className="chart-card-intro",
+    )
     return html.Section(
         [
             html.Div([heading, control], className="chart-card-header"),
@@ -145,7 +160,7 @@ def create_layout():
                                 ],
                                 className="dashboard-controls",
                             ),
-                            html.P(
+                            html.Div(
                                 id="brush-status",
                                 className="brush-status",
                                 role="status",
@@ -172,10 +187,11 @@ def create_layout():
                                 SCATTER_TITLE,
                                 "study-hours-scatter",
                                 empty_scatter("Upload a CSV to view the scatter plot."),
-                                description=(
-                                    "Color shows motivation. Students with the same study hours and score "
-                                    "overlap. The linear trend uses all plotted students, even when "
-                                    "legend items are hidden."
+                                SCATTER_SUMMARY,
+                                guide=(
+                                    "Each dot is a student. Color shows motivation, and students with the "
+                                    "same hours and score overlap. The linear fit and Pearson correlation "
+                                    "use all plotted students. Legend toggles only change visibility."
                                 ),
                             ),
                             plot_card(
@@ -183,9 +199,11 @@ def create_layout():
                                 BOX_PLOT_TITLE,
                                 "family-income-boxplot",
                                 create_boxplot(),
-                                description=(
-                                    "Boxes show the median and middle 50% of scores. Separate points are "
-                                    "unusual within an income group."
+                                BOX_SUMMARY,
+                                guide=(
+                                    "Each box shows the middle 50% of scores and the line marks the median. "
+                                    "Whiskers reach the furthest scores within 1.5 times the box height from "
+                                    "its edges. Points beyond the whiskers are unusual within their income group."
                                 ),
                             ),
                             plot_card(
@@ -193,9 +211,14 @@ def create_layout():
                                 HISTOGRAM_TITLE,
                                 "exam-score-histogram",
                                 create_histogram(),
+                                HISTOGRAM_SUMMARY,
                                 control=bin_width,
-                                description=(
-                                    "Equal-width score intervals; bar height is the number of selected students."
+                                guide=(
+                                    "Bar heights count students. An interval includes its lower endpoint and "
+                                    "excludes its upper endpoint. Use Score Bin Width to adjust detail. "
+                                    "Keep the width fixed to compare the same intervals. The count axis "
+                                    "starts at zero and adjusts to the current selection, so read the axis "
+                                    "or hover counts when comparing selections."
                                 ),
                             ),
                             html.Div(
@@ -208,21 +231,34 @@ def create_layout():
                     ),
                     html.Aside(
                         [
-                            html.H2("Interpreting the charts"),
-                            html.P(
-                                "Patterns describe the uploaded students. Associations do not "
-                                "establish cause and may not generalize to other students."
-                            ),
-                            html.P(
-                                "Charts use available values for their own fields. The explorer uses "
-                                "complete five-axis profiles, and unusual scores are retained."
-                            ),
-                            html.P(
-                                "Box-plot outliers are unusual within an income group, not assumed data "
-                                "errors. Sampling and dataset provenance limit broader conclusions."
+                            html.H2("Data Notes & Limitations", id="data-notes-heading"),
+                            html.Dl(
+                                [
+                                    html.Div([
+                                        html.Dt("Interpretation · Full upload"),
+                                        html.Dd(html.Div(id="upload-interpretation")),
+                                    ], className="data-notes-full"),
+                                    html.Div([
+                                        html.Dt("Missing data"),
+                                        html.Dd("Charts use available values for their fields. The explorer "
+                                                "and active brushes require all five axis values."),
+                                    ]),
+                                    html.Div([
+                                        html.Dt("Outliers"),
+                                        html.Dd("Box-plot outliers are unusual within their income group. "
+                                                "The score axes retain unusual values."),
+                                    ]),
+                                    html.Div([
+                                        html.Dt("Generalizability"),
+                                        html.Dd("Patterns describe the uploaded students. Sampling and "
+                                                "provenance limit broader conclusions and causal inference."),
+                                    ]),
+                                ],
+                                className="data-notes-grid",
                             ),
                         ],
-                        className="dashboard-card interpretation-card",
+                        className="dashboard-card",
+                        **{"aria-labelledby": "data-notes-heading"},
                     ),
                 ],
                 id="dashboard-body",

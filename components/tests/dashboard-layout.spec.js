@@ -13,8 +13,14 @@ async function expectPlotsFitCards(page) {
 }
 
 test('dashboard shows the latest chart layout on desktop and stacks charts on narrow screens', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.setViewportSize({ width: 1920, height: 900 });
   await page.goto('/');
+  const shell = page.locator('.dashboard-shell');
+  const wideShell = await shell.boundingBox();
+  expect(wideShell.width).toBeCloseTo(1600);
+  expect(wideShell.x).toBeCloseTo(160);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  expect((await shell.boundingBox()).width).toBeCloseTo(1280 * 0.96, 0);
   const body = page.locator('#dashboard-body');
   const picker = page.locator('#csv-upload input[type=file]');
   await expect(page.getByRole('button', { name: 'Select CSV file' })).toBeVisible();
@@ -55,6 +61,24 @@ test('dashboard shows the latest chart layout on desktop and stacks charts on na
   expect(explorerBox.y).toBeGreaterThan(histogramBox.y + histogramBox.height);
   expect(explorerBox.width).toBeCloseTo(boxplotBox.x + boxplotBox.width - scatterBox.x);
 
+  await expect(page.locator('.chart-insight')).toHaveCount(4);
+  await expect(scatter.locator('.chart-insight')).toContainText('across 6,607 students');
+  await expect(boxplot.locator('.chart-insight')).toContainText('median exam scores', { ignoreCase: true });
+  await expect(histogram.locator('.chart-insight')).toContainText('most populated score interval');
+  await expect(explorer.locator('.chart-insight')).toContainText('median attendance is 80%');
+  await expect(scatter.locator('.legend')).toBeVisible();
+  await expect(scatter.locator('.legend')).toContainText('Motivation');
+  await expect(scatter.locator('.legendtext').filter({ hasText: /^Low$/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Data Notes & Limitations' })).toBeVisible();
+
+  const scatterHelp = scatter.locator('.chart-help');
+  await expect(scatterHelp.locator('p')).toBeHidden();
+  await scatterHelp.locator('summary').focus();
+  await page.keyboard.press('Enter');
+  await expect(scatterHelp.locator('p')).toBeVisible();
+  await page.keyboard.press('Space');
+  await expect(scatterHelp.locator('p')).toBeHidden();
+
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.locator('.parallel-axis-label tspan')).toHaveCount(10);
   await expectPlotsFitCards(page);
@@ -66,5 +90,9 @@ test('dashboard shows the latest chart layout on desktop and stacks charts on na
     expect(cards[i].width).toBeCloseTo(cards[0].width);
     expect(cards[i].y).toBeGreaterThan(cards[i - 1].y + cards[i - 1].height);
   }
+  const boxHelp = boxplot.locator('.chart-help');
+  await boxHelp.locator('summary').click();
+  await expect(boxHelp.locator('p')).toBeVisible();
+  await expect(boxHelp.locator('p')).toContainText('Whiskers');
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
