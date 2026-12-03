@@ -41,12 +41,14 @@ test('D3 brushing filters the histogram and clears on request or replacement upl
     await dragAxis(page, 'Attendance', 0.13, 0.32);
     await expect(count).toHaveText('1 of 4 charted students selected');
     await expect(bars).toHaveCount(1);
+    await expect(page.locator('#brush-status')).toContainText('Active brush: Attendance.');
   }
 
   await brushAttendance();
   await explorer.getByRole('button', { name: 'Clear Brushes' }).click();
   await expect(count).toHaveText('4 of 4 charted students selected');
   await expect(bars).toHaveCount(4);
+  await expect(page.locator('#brush-status')).toBeHidden();
 
   await brushAttendance();
   await uploadStudents(page, 'replacement.csv', [
@@ -64,8 +66,8 @@ test('D3 brushing filters the histogram and clears on request or replacement upl
 
 test('global filters and brushing update the summary, and reset restores the upload', async ({ page }) => {
   await page.goto('/');
-  const reset = page.getByRole('button', { name: 'Reset Filters' });
-  await expect(reset).toBeDisabled();
+  const reset = page.locator('#reset-filters');
+  await expect(reset).toBeHidden();
   await uploadStudents(page, 'students.csv', [
     '6,50,7,60,60,Low,Public,Low',
     '7,70,7,70,70,High,Public,Medium',

@@ -34,7 +34,7 @@ def create_histogram(students=None, bin_width=DEFAULT_BIN_WIDTH):
                 width=bin_width,
                 customdata=[f"{start} to <{start + bin_width}" for start in starts],
                 hovertemplate="Score range: %{customdata}<br>Students: %{y:,}<extra></extra>",
-                marker=dict(color="#1c6bae", line=dict(color="white", width=1)),
+                marker=dict(color="#1c6bae", line=dict(color="#ffffff", width=1)),
             )
             return figure
         message = "No exam scores match this selection."

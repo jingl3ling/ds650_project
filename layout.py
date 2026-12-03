@@ -1,8 +1,9 @@
 from dash import dcc, html
 
-from charts.boxplot import create_boxplot
-from charts.histogram import BIN_WIDTHS, DEFAULT_BIN_WIDTH, create_histogram
-from charts.scatter import empty_scatter
+from charts.boxplot import TITLE as BOX_PLOT_TITLE, create_boxplot
+from charts.histogram import BIN_WIDTHS, DEFAULT_BIN_WIDTH, TITLE as HISTOGRAM_TITLE, create_histogram
+from charts.scatter import TITLE as SCATTER_TITLE, empty_scatter
+from charts.style import style_chart
 from data_utils import MAX_CSV_BYTES
 from student_dashboard_components import ParallelCoordinates
 
@@ -14,88 +15,218 @@ def summary_card(label, value_id):
     )
 
 
+def dropdown_field(label, control_id, **dropdown_props):
+    return html.Div(
+        [
+            html.Label(label, htmlFor=control_id),
+            dcc.Dropdown(id=control_id, **dropdown_props),
+        ],
+        className="dashboard-filter",
+    )
+
+
+def plot_card(card_id, title, graph_id, figure, control=None, description=None):
+    heading_id = f"{card_id}-heading"
+    heading = html.H2(title, id=heading_id)
+    if description:
+        heading = html.Div([heading, html.P(description)])
+    return html.Section(
+        [
+            html.Div([heading, control], className="chart-card-header"),
+            html.Div(
+                dcc.Graph(
+                    id=graph_id,
+                    figure=style_chart(figure),
+                    responsive=True,
+                    config={
+                        "displaylogo": False,
+                        "responsive": True,
+                        "showTips": True,
+                    },
+                ),
+                className="chart-plot",
+            ),
+        ],
+        id=card_id,
+        className="dashboard-card chart-card",
+        **{"aria-labelledby": heading_id},
+    )
+
+
 def create_layout():
+    bin_width = dropdown_field(
+        "Score Bin Width",
+        "score-bin-width",
+        options=[
+            {"label": f"{width} {'point' if width == 1 else 'points'}", "value": width}
+            for width in BIN_WIDTHS
+        ],
+        value=DEFAULT_BIN_WIDTH,
+        clearable=False,
+        searchable=False,
+    )
     return html.Main(
         [
-            html.H1("Student Performance Dashboard"),
-            html.P("Upload a Student Performance Factors CSV to get started."),
-            dcc.Upload(
-                id="csv-upload",
-                children=html.Button("Select CSV file", type="button"),
-                accept=".csv",
-                multiple=False,
-                max_size=MAX_CSV_BYTES,
+            html.Header(
+                [
+                    html.H1("Student Performance Dashboard"),
+                    html.P(
+                        "Explore how study habits, attendance, and family income relate to exam scores."
+                    ),
+                    html.A(
+                        "Student Performance Factors dataset",
+                        href="https://www.kaggle.com/datasets/ayeshaseherr/student-performance",
+                        target="_blank",
+                        rel="noopener noreferrer",
+                        className="dataset-link",
+                    ),
+                ],
+                className="dashboard-header",
             ),
-            html.P("No dataset loaded.", id="upload-status", role="status"),
+            html.Section(
+                [
+                    html.Div(
+                        [
+                            html.H2("Upload student data", id="upload-heading"),
+                            html.P(
+                                "Choose a Student Performance Factors CSV (up to 2 MB).",
+                                id="upload-hint",
+                            ),
+                        ],
+                        className="upload-info",
+                    ),
+                    dcc.Upload(
+                        id="csv-upload",
+                        children=html.Button(
+                            "Select CSV file",
+                            type="button",
+                            className="button-primary",
+                            **{"aria-describedby": "upload-hint"},
+                        ),
+                        accept=".csv",
+                        multiple=False,
+                        max_size=MAX_CSV_BYTES,
+                        className="upload-action",
+                    ),
+                    html.P("No dataset loaded.", id="upload-status", role="status"),
+                    html.P("Validating CSV…", id="upload-progress", role="status", hidden=True),
+                ],
+                className="dashboard-card upload-card",
+                **{"aria-labelledby": "upload-heading"},
+            ),
             dcc.Store(id="student-data", storage_type="memory"),
             html.Div(
                 [
-                    html.Div(
+                    html.Section(
                         [
-                            html.Label("School Type", htmlFor="school-type"),
-                            dcc.Dropdown(
-                                id="school-type",
-                                options=[],
-                                placeholder="All school types",
-                                disabled=True,
+                            html.Div(
+                                [
+                                    dropdown_field(
+                                        "School Type",
+                                        "school-type",
+                                        options=[],
+                                        placeholder="All school types",
+                                        disabled=True,
+                                    ),
+                                    dropdown_field(
+                                        "Motivation Level",
+                                        "motivation-level",
+                                        options=[],
+                                        placeholder="All motivation levels",
+                                        disabled=True,
+                                    ),
+                                    html.Button(
+                                        "Reset Filters",
+                                        id="reset-filters",
+                                        n_clicks=0,
+                                        type="button",
+                                        disabled=True,
+                                    ),
+                                ],
+                                className="dashboard-controls",
+                            ),
+                            html.P(
+                                id="brush-status",
+                                className="brush-status",
+                                role="status",
+                                **{"aria-live": "polite"},
                             ),
                         ],
-                        className="dashboard-filter",
+                        className="dashboard-card filters-card",
+                        **{"aria-label": "Dashboard filters"},
+                    ),
+                    html.Dl(
+                        [
+                            summary_card("Students in Selection", "summary-students"),
+                            summary_card("Average Exam Score", "summary-exam-score"),
+                            summary_card("Average Study Hours", "summary-study-hours"),
+                            summary_card("Average Attendance", "summary-attendance"),
+                        ],
+                        className="summary-grid",
+                        **{"aria-label": "Selected student summary"},
                     ),
                     html.Div(
                         [
-                            html.Label("Motivation Level", htmlFor="motivation-level"),
-                            dcc.Dropdown(
-                                id="motivation-level",
-                                options=[],
-                                placeholder="All motivation levels",
-                                disabled=True,
+                            plot_card(
+                                "scatter-card",
+                                SCATTER_TITLE,
+                                "study-hours-scatter",
+                                empty_scatter("Upload a CSV to view the scatter plot."),
+                                description=(
+                                    "Each point is a student; color shows motivation. The linear trend uses "
+                                    "the full selected cohort, even when legend items are hidden."
+                                ),
+                            ),
+                            plot_card(
+                                "boxplot-card",
+                                BOX_PLOT_TITLE,
+                                "family-income-boxplot",
+                                create_boxplot(),
+                                description=(
+                                    "Boxes show the median and middle 50% of scores. Separate points are "
+                                    "unusual within an income group."
+                                ),
+                            ),
+                            plot_card(
+                                "histogram-card",
+                                HISTOGRAM_TITLE,
+                                "exam-score-histogram",
+                                create_histogram(),
+                                control=bin_width,
+                                description=(
+                                    "Equal-width score intervals; bar height is the number of selected students."
+                                ),
+                            ),
+                            html.Div(
+                                ParallelCoordinates(id="parallel-coordinates"),
+                                id="explorer-card",
+                                className="dashboard-card chart-card",
                             ),
                         ],
-                        className="dashboard-filter",
+                        className="chart-grid",
                     ),
-                    html.Button(
-                        "Reset Filters",
-                        id="reset-filters",
-                        n_clicks=0,
-                        type="button",
-                        disabled=True,
-                    ),
-                ],
-                className="dashboard-controls",
-            ),
-            html.Dl(
-                [
-                    summary_card("Total Students", "summary-students"),
-                    summary_card("Average Exam Score", "summary-exam-score"),
-                    summary_card("Average Study Hours", "summary-study-hours"),
-                    summary_card("Average Attendance", "summary-attendance"),
-                ],
-                className="summary-grid",
-                **{"aria-label": "Selected student summary"},
-            ),
-            ParallelCoordinates(id="parallel-coordinates"),
-            dcc.Graph(
-                id="study-hours-scatter",
-                figure=empty_scatter("Upload a CSV to view the scatter plot."),
-            ),
-            dcc.Graph(id="family-income-boxplot", figure=create_boxplot()),
-            html.Div(
-                [
-                    html.Label("Score Bin Width", htmlFor="score-bin-width"),
-                    dcc.Dropdown(
-                        id="score-bin-width",
-                        options=[
-                            {"label": f"{width} {'point' if width == 1 else 'points'}", "value": width}
-                            for width in BIN_WIDTHS
+                    html.Aside(
+                        [
+                            html.H2("Interpreting the charts"),
+                            html.P(
+                                "Patterns describe the uploaded students. Associations do not "
+                                "establish cause and may not generalize to other students."
+                            ),
+                            html.P(
+                                "Charts use available values for their own fields. The explorer uses "
+                                "complete five-axis profiles, and unusual scores are retained."
+                            ),
+                            html.P(
+                                "Box-plot outliers are unusual within an income group, not assumed data "
+                                "errors. Sampling and dataset provenance limit broader conclusions."
+                            ),
                         ],
-                        value=DEFAULT_BIN_WIDTH,
-                        clearable=False,
-                        searchable=False,
+                        className="dashboard-card interpretation-card",
                     ),
                 ],
-                style={"maxWidth": "20rem"},
+                id="dashboard-body",
+                hidden=True,
             ),
-            dcc.Graph(id="exam-score-histogram", figure=create_histogram()),
-        ]
+        ],
+        className="dashboard-shell",
     )

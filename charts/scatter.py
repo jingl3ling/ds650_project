@@ -53,6 +53,16 @@ def create_scatter(students):
         category_orders={"Motivation_Level": list(MOTIVATION_COLORS)},
         color_discrete_map=MOTIVATION_COLORS,
     )
+    figure.update_traces(
+        selector=dict(mode="markers"),
+        hovertemplate=(
+            "Hours studied: %{x:.1f}<br>"
+            "Exam score: %{y:.1f}<br>"
+            "Attendance: %{customdata[0]:.1f}%<br>"
+            "School type: %{customdata[1]}"
+            "<extra>Motivation: %{fullData.name}</extra>"
+        ),
+    )
 
     hours = points["Hours_Studied"]
     low, high = hours.min(), hours.max()
@@ -64,6 +74,10 @@ def create_scatter(students):
             mode="lines",
             name="Linear Trend",
             line=dict(color="#262b33", width=3),
+            hovertemplate=(
+                "Hours studied: %{x:.1f}<br>Fitted exam score: %{y:.1f}"
+                "<extra>Linear trend for selected cohort</extra>"
+            ),
         )
 
     return figure

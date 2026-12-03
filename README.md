@@ -11,6 +11,8 @@ python app.py
 
 Open `http://127.0.0.1:8050` and upload `data/StudentPerformanceFactors.csv`. The upload accepts a UTF-8, comma-separated CSV with the columns needed for the planned charts (up to 2 MB). A successful upload shows its row and column counts. The app keeps the chart fields in browser memory for the current page.
 
+After upload, the scatter and box plots sit side by side on desktop. The histogram has its own row, and the parallel coordinates explorer spans the full width below. On narrow screens the four charts stack in the same order.
+
 Use **School Type** and **Motivation Level** to filter all four charts and the summary cards. The student count includes every student in the current selection. Each average uses the students with a value for that metric, and attendance is displayed as a percentage.
 
 The scatter plot colors students by motivation level and refits its trend line for the selection. The box plot compares exam score distributions by family income. Hover over a box to see its median and quartiles, or hover over an outlier to see its score. The box plot uses rows with both an income group and an exam score.

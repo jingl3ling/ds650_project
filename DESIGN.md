@@ -1,82 +1,84 @@
 # Student Performance Dashboard | Design Specification
 
-## Experience goal
-
-An academic advisor should quickly understand student performance patterns and then explore how study hours, attendance, family income, and prior scores relate to exam outcomes. The experience should be clear, academic, responsive, and visually consistent.
+## Design priority
 
 **Audience:** School academic advisors.  
-**Primary story:** Study hours and attendance are associated with exam results, but students with similar habits can still have different outcomes. Explore variation rather than making causal or deterministic claims.
+**Research question:** How do study habits, attendance, and socioeconomic factors relate to student exam performance?
 
-## Layout proposal
+This graduate-level data visualization project prioritizes **effectiveness, expressiveness, and interpretability**. A design decision earns its place when it helps a viewer read a value, compare groups, understand a distribution, or trace the effect of a selection. Use the restrained visual language of a professional academic dashboard. Reserve screen space for evidence, labels, and controls, and omit promotional copy and decorative graphics.
 
-1. **Header:** Project title, short explanation, dataset/source link.
-2. **Upload and controls:** Upload CSV, school type, motivation level, reset. Display any active brush selection.
-3. **KPI row:** Student count, mean exam score, mean hours studied, mean attendance.
-4. **Charts grid (working proposal):** Show all four charts on the same page after a successful upload. Place the full-width parallel coordinates chart directly above the full-width scatter plot so linked changes are easy to see. Put the box plot and histogram side by side on wide screens. Stack all charts on narrower screens. A 2×2 grid with Charts 1–2 above Charts 3–4 is an alternative for the team to evaluate once the custom chart works.
-5. **Interpretation / limitations:** Short dynamic observations where justified; note association vs causation, sample limits, and missing/outlier treatment.
+## Course framework
 
-## Visual language
+| Principle | What it means for this dashboard |
+|---|---|
+| **Data Abstraction (What)** | The validated CSV is a table with one student record per row. Study hours, attendance percentage, sleep hours, previous scores, and exam score are quantitative. Family income and motivation are ordered categories. School type is a nominal category. A filtered cohort, histogram counts, box summaries, trend line, and KPIs are derived from those records. |
+| **Task Abstraction (Why)** | Academic advisors examine the relationship between two measurements, compare score distributions across income groups, find concentrations and extremes in scores, and select multivariate profiles for follow-up exploration. |
+| **Visual Idioms (How)** | Use the four confirmed idioms: scatter plot, box plot, histogram, and a custom React/D3 parallel coordinates chart exposed as a Dash component. Position, length, and aligned numeric scales carry the quantitative comparisons. Color identifies categories or selection state. |
+| **Effectiveness** | Choose channels and interactions that make the intended task easy and accurate. Judge success on whether viewers can read values, compare groups, and see the effect of filtering at presentation size. |
+| **Expressiveness** | Encode only distinctions supported by the data. Preserve units, categorical order, bin limits, and the meaning of counts. Keep descriptive associations, fitted trends, and statistical outliers distinct from causal conclusions or data errors. |
 
-- Use a light, clean academic theme with ample whitespace and subtle card borders.
-- Suggested semantic palette: primary blue `#2563EB`, teal `#0F766E`, secondary slate `#475569`, background `#F8FAFC`, surface `#FFFFFF`, main text `#0F172A`, border `#E2E8F0`.
-- Current scatter colors for `Motivation_Level`: Low `#A23A69`, Medium `#1C6BAE`, High `#11816E`, Unknown `#747B85`. Use a consistent mapping whenever motivation is colored. Confirm the final palette during dashboard integration.
-- Prefer accessible font stacks (`Inter`, `Arial`, `sans-serif`); do not require custom font downloads.
-- Maintain consistent titles, axis labeling, decimal formatting, and tooltip structure. Explain whether `Attendance` is a percent.
-- Charts must not imply ranking/causation simply through color or layout.
+Design references: [Munzner, *Visualization Analysis and Design*](https://www.cs.ubc.ca/~tmm/vadbook/) and [Mackinlay, *Automating the Design of Graphical Presentations of Relational Information*](https://doi.org/10.1145/22949.22950).
+
+## Dashboard layout and visual language
+
+Start with the title, research context, dataset source link, and CSV upload. Show shared filters and the KPI row once an upload passes validation. Keep the active brush indicator beside the shared controls and link it to the explorer. End with brief interpretation notes on data coverage, outliers, and the scope of conclusions.
+
+### Dashboard Chart Layout
+
+1. **First row:** Place Chart 1 (scatter plot) and Chart 2 (box plot) side by side.
+2. **Second row:** Give Chart 3 (histogram) its own row, with a compact height and room for the bin-width control and axes.
+3. **Third row:** Give Chart 4 (custom D3 parallel coordinates) the full available dashboard width on desktop so its five axes can be read and brushed comfortably.
+
+Stack the charts in the same order on narrow screens. Allow axis headings and legends to wrap. Keep cards within the viewport, with consistent spacing, padding, and type. Give each chart the height its labels and marks require.
+
+- Use white chart surfaces, a light neutral background, dark text, and low-emphasis gridlines. Use the current Inter/Arial font stack without requiring a font download.
+- Retain the scatter's motivation mapping: Low `#A23A69`, Medium `#1C6BAE`, High `#11816E`, Unknown `#747B85`. Keep the mapping and legend order stable after filtering. Use category names in the legend and tooltips. Hue distinguishes groups; position communicates the numerical values.
+- Use a single restrained color for boxes and histogram bars, where axis labels and position already encode the grouping. In the explorer, use stroke emphasis, brush outlines, active-axis names, and a count alongside color to identify selection.
+- Keep axis names, units, tick labels, legends, and controls readable at desktop and narrow widths. Format attendance as a percentage and exam scores as scores. Use consistent precision and make key information available outside hover.
 
 ## Chart specifications
 
 ### Chart 1: Study Hours vs. Exam Scores (Plotly scatter)
 
-- **Question:** How are hours studied associated with exam scores?
-- **Marks/channels:** Points; horizontal position = hours studied; vertical position = exam score; hue = motivation level.
-- **Interactions:** Hover, school-type filter, optional selection, linear trend line based on filtered data.
-- **Tooltip:** Hours studied, exam score, attendance, motivation level, school type.
-- **Design reason:** Scatter directly supports quantitative relationship analysis. Avoid line charts because these are not time-ordered observations.
+- **What and why:** Use paired `Hours_Studied` and `Exam_Score` values to examine the direction, spread, and exceptions in their association. Use `Motivation_Level` as context.
+- **How:** One point per eligible record. Horizontal and vertical position encode the original measurements. Hue encodes motivation level. A distinct linear fit summarizes all plotted students in the current global and brush selection. Plotly legend toggles change visibility only, so explain the fit's scope in the chart note or legend. A time-series line would imply an ordering the records do not have.
+- **Effectiveness:** Start with the implemented small, semi-transparent marks. Check the full upload and a small filtered cohort to balance overlap and point visibility. Keep exact coordinates, and explain that coincident points may represent multiple students. The trend line should remain distinguishable and use the full eligible selection.
+- **Reading values:** Show study hours, exam score, attendance, motivation, and school type on hover. Check that every legend item fits at narrow widths and that the line is omitted when the selected study hours have no variation.
 
 ### Chart 2: Exam Scores Across Family Income Levels (Plotly box plot)
 
-- **Question:** How do distributions compare among Low, Medium, and High income groups?
-- **Marks/channels:** Box/whiskers; x = ordered income category; y = exam score.
-- **Interactions:** Hover for quartiles/median, common filters.
-- **Design reason:** Distribution and outliers matter; bars showing means alone obscure within-group variation.
+- **What and why:** Use income group and exam score to compare median, spread, and unusual observations across Low, Medium, and High. A chart of group means would conceal within-group variation.
+- **How:** Fix the income group order on the horizontal axis and use one shared score scale vertically. The box spans Q1–Q3 with a distinct median line. Use the current linear quartile calculation and the default Plotly 1.5×IQR outlier rule. Whiskers reach the most extreme observed values within the fences, with more distant observations shown as separate points. [Plotly box trace reference](https://plotly.com/python/reference/box/)
+- **Effectiveness:** Keep the median, box edges, whiskers, and outlier points visually distinct. Hover should identify Q1, median, and Q3, and report the actual score for an outlier. A group count in a label or nearby summary is a follow-up design target for interpreting uneven or sparse groups.
+- **Expressiveness:** Describe outliers as unusual within a group. Keep source scores visible, including values above 100 when the uploaded data contains them. Disclose when records are omitted because income or score is missing.
 
 ### Chart 3: Exam Score Distribution (Plotly histogram)
 
-- **Question:** Where do exam scores cluster and how broad is the distribution?
-- **Marks/channels:** Binned bars; x = score ranges; y = students in bin.
-- **Interactions:** Hover, shared filters, and adjustable bin widths of 1, 2, 5, or 10 points.
-- **Design reason:** A histogram communicates quantitative frequency more clearly than a pie chart.
+- **What and why:** Use the available exam scores in the selected cohort to identify where scores cluster, how broadly they spread, and where the tails lie.
+- **How:** Use a numeric score axis with equal-width bins and a count axis that starts at zero. Bar height represents student count. Keep the current default of 5 score points and options of 1, 2, 5, and 10. Bin boundaries stay aligned to the same score multiples at a given width. The lower edge is included and the upper edge excluded, such as `65 to <70`.
+- **Effectiveness:** Start at 5 points for the demo to show the overall distribution. Use finer bins to inspect concentrations and wider bins to summarize more broadly. Keep bin width fixed when comparing filtered cohorts, and use the selected count to put changing bar heights in context. Show the exact interval and count on hover. Check that the sum of bin counts equals the selected records with valid exam scores.
 
-### Chart 4: Student Performance Explorer (custom React + D3 parallel coordinates)
+### Chart 4: Student Performance Explorer (custom React/D3 parallel coordinates)
 
-- **Question:** Which combinations of attendance, study time, sleep, prior scores, and exam results occur in the data?
-- **Marks/channels:** One polyline per record; vertical axes for `Hours_Studied`, `Attendance`, `Sleep_Hours`, `Previous_Scores`, `Exam_Score`.
-- **Interactions:** Brushable value intervals, linked selection, highlight hovered records, clear brush.
-- **Design reason:** Shows multivariate individual profiles that pairwise charts cannot. Use transparency or sampling *for display only* when overlaps cause clutter; preserve the full active data for computations.
-- **Dash integration:** Brush publishes ranges or stable row keys as a Dash component prop. Dash callbacks filter other charts and KPI values. Clearly distinguish incoming global filters from local brush selection.
+- **What and why:** Use complete profiles of study hours, attendance, sleep hours, previous scores, and exam score to find combinations of values and see how a selected cohort differs across the dashboard.
+- **How:** Draw one polyline per complete record through five independently scaled numerical axes in this order: Hours Studied, Attendance (%), Sleep Hours, Previous Scores, Exam Score. Vertical position has meaning within its own axis. Read magnitudes from the axis ticks. Profiles and range intersections are the main task here; Chart 1 provides the more precise pairwise comparison.
+- **Effectiveness:** The current component reduces base line opacity as the number of profiles grows. Keep the five axes and tick labels visible through dense areas. Emphasize hovered and selected lines and mute the remaining lines so the view retains context. Show brush bands, the selected count out of charted students, and a top-of-page indicator of the brushed axes. Check that an empty brush result reads as zero selected and can be cleared.
+- **Expressiveness:** D3 publishes inclusive numeric ranges by dimension. A record must satisfy all active ranges and have values on all five axes. Keep these rules identical in the explorer and Dash callbacks. If display-only sampling is introduced later, disclose it and compute selection and summaries from the full eligible cohort. Numeric range labels or a keyboard-operable range alternative are accessibility follow-ups.
 
-## Data and interaction states
+## Cross-chart interaction and data states
 
-- **Default:** Show the upload control and an empty state until a CSV is successfully uploaded. The bundled CSV is available as a sample upload.
-- **Loading:** State that CSV is being validated/processed.
-- **Invalid upload:** Explain the error and retain the last valid dataset, clearly identifying that the failed upload did not replace it.
-- **Empty filter result:** Say no matching students and provide a reset option.
-- **Outliers:** Preserve source values and describe any exclusion or axis-range adjustment visibly.
-- **Filter behavior:** Keep all view summaries and charts synchronized. Clearly show active filters.
+- School Type and Motivation Level define the shared cohort. The explorer renders the cohort's complete profiles. A D3 brush narrows the cohort for Charts 1–3 and the KPIs while retaining the wider context in the explorer. The scatter refits its line, the box plot recomputes group summaries, and the histogram recounts its bins. Changing histogram bin width updates only the histogram.
+- **Clear Brushes** restores the globally filtered cohort. **Reset Filters** restores all records in the active upload and five-point bins. A valid replacement upload resets the dashboard. Changing a global filter clears the previous brush so its ranges cannot silently apply to the new cohort.
+- Before any valid upload, show the upload prompt. Show a status while validating. If a replacement fails, report the problem and keep the last valid dataset. For a zero-match selection, show zero students, display unavailable averages as em dashes, and leave a clear way to reset.
+- Without a brush, individual charts use the records with the fields they need, and each KPI average uses available values for its metric. The student count includes all rows in the current selection. Use the complete-profile count in the explorer to make any denominator difference visible. Preserve unusual scores and document any future exclusion or axis-range adjustment.
+- Describe findings as associations in the uploaded records and discuss sampling and provenance before generalizing. Verify the publisher's license before public redistribution.
 
-## Mobile, performance, and accessibility
+## Acceptance for the 6–8 minute presentation
 
-- Desktop first, but usable on smaller widths. Avoid sideways page scrolling.
-- Render Plotly charts from filtered data; consider density/opacity for overplotted points.
-- For D3 parallel coordinates, use efficient rendering for thousands of lines and avoid blocking interactions.
-- All controls must have descriptive labels; tooltips are not the only way to convey meaning.
-- Avoid low-contrast legend text and color-only distinctions.
+1. On a laptop/projector and on a narrow screen, check that each title, axis label, tick label, legend item, control, and chart-specific tooltip is legible. Verify keyboard access and visible focus for upload, selectors, bin width, reset, and brush clearing. Check color contrast and use labels, outlines, or counts to communicate selection. Track any browser or accessibility gaps as open items.
+2. Upload the sample CSV from a fresh session. Read the student count and show one finding each about association, group spread, and overall distribution. Distinguish a median from an average and a bin count from a percentage.
+3. Brush a documented range in the explorer, state which filters and profile requirements define the cohort, then show a specific change in another chart and a KPI. Clear the brush and reset filters so the audience can see the difference. Rehearse an empty-selection recovery and verify the full sequence fits the allotted time.
 
-## What the team should document in the final report
+## Final report and change control
 
-For each chart, explain the question, marks, visual channels, task abstraction, rejected alternative, and interactions. For the custom chart, describe Dash/React/D3 integration and how brushing propagates across views. Include the source and license, data-cleaning decisions, limitations, and what changed from the Tableau draft.
-
-## Change control
-
-The four chart types are confirmed. The final dashboard layout and palette are pending team review. Propose any major chart replacement or architectural change for a team decision before implementation.
+For each chart, record the What, Why, and How; the marks and channels; how the design supports effectiveness and expressiveness; and one rejected alternative. Document the filter and brush rules, data source and license, missing values and outlier treatment, limitations, changes from Tableau, and the presentation checks performed. Keep the four confirmed chart types and analytical purposes. Bring major chart or architecture changes to the team for approval.

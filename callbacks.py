@@ -2,11 +2,12 @@ import json
 from math import isfinite
 
 import pandas as pd
-from dash import Input, Output, State, no_update
+from dash import Input, Output, State, html, no_update
 
 from charts.boxplot import create_boxplot
 from charts.histogram import DEFAULT_BIN_WIDTH, create_histogram
 from charts.scatter import create_scatter, empty_scatter
+from charts.style import style_chart
 from data_utils import NUMERIC_COLUMNS, REQUIRED_COLUMNS, parse_uploaded_csv
 
 
@@ -44,6 +45,10 @@ def register_callbacks(app):
         Input("csv-upload", "contents"),
         State("csv-upload", "filename"),
         prevent_initial_call=True,
+        running=[
+            (Output("upload-progress", "hidden"), False, True),
+            (Output("csv-upload", "disabled"), True, False),
+        ],
     )
     def load_csv(contents, filename):
         if not contents:
@@ -68,6 +73,7 @@ def register_callbacks(app):
         Output("motivation-level", "disabled"),
         Output("score-bin-width", "value"),
         Output("reset-filters", "disabled"),
+        Output("dashboard-body", "hidden"),
         Input("student-data", "data"),
         Input("reset-filters", "n_clicks"),
         prevent_initial_call=True,
@@ -80,8 +86,22 @@ def register_callbacks(app):
         return (
             school_types, None, not school_types,
             levels, None, not levels,
-            DEFAULT_BIN_WIDTH, not records,
+            DEFAULT_BIN_WIDTH, not records, not records,
         )
+
+    @app.callback(
+        Output("brush-status", "children"),
+        Input("parallel-coordinates", "ranges"),
+        prevent_initial_call=True,
+    )
+    def show_active_brush(ranges):
+        axes = [column.replace("_", " ") for column in NUMERIC_COLUMNS if column in (ranges or {})]
+        if not axes:
+            return None
+        return [
+            f"Active brush: {', '.join(axes)}. ",
+            html.A("Review selection", href="#parallel-coordinates"),
+        ]
 
     @app.callback(
         Output("parallel-coordinates", "rows"),
@@ -109,11 +129,14 @@ def register_callbacks(app):
         prevent_initial_call=True,
     )
     def update_charts(records, school_type, motivation, brush_ranges):
-        if not records:
-            return empty_scatter("Upload a CSV to view the scatter plot."), create_boxplot()
-
-        students = filter_students(records, school_type, motivation, brush_ranges)
-        return create_scatter(students), create_boxplot(students)
+        if records:
+            students = filter_students(records, school_type, motivation, brush_ranges)
+            scatter = create_scatter(students)
+            boxplot = create_boxplot(students)
+        else:
+            scatter = empty_scatter("Upload a CSV to view the scatter plot.")
+            boxplot = create_boxplot()
+        return style_chart(scatter, scatter=True), style_chart(boxplot)
 
     @app.callback(
         Output("exam-score-histogram", "figure"),
@@ -126,9 +149,9 @@ def register_callbacks(app):
     )
     def update_histogram(records, school_type, motivation, bin_width, brush_ranges):
         if not records:
-            return create_histogram()
+            return style_chart(create_histogram())
         students = filter_students(records, school_type, motivation, brush_ranges)
-        return create_histogram(students, bin_width)
+        return style_chart(create_histogram(students, bin_width))
 
     @app.callback(
         Output("summary-students", "children"),

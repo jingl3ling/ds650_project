@@ -61,7 +61,8 @@ The initial audit of the checked-in CSV verified 6,607 rows, 20 columns, 7 numer
 - [x] Implement three Plotly charts.
 - [x] Add global motivation filtering, dynamic KPIs, and dashboard-wide reset.
 - [x] Implement the React/D3 custom Dash component and link brushing to the three Plotly charts.
-- [ ] Complete responsive styling and final accessibility testing.
+- [x] Implement the responsive three-row dashboard layout.
+- [ ] Complete the final accessibility review.
 - [ ] Obtain repository-owner authorization for the Render connection, then deploy and test a fresh-session upload.
 - [ ] IEEE report with what/why/how, visual channels, rejected alternatives, and limitations.
 - [ ] Presentation and documented member contributions.

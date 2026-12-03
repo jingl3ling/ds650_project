@@ -1,4 +1,4 @@
-import { createElement as h, useEffect, useMemo, useRef } from 'react';
+import { createElement as h, useEffect, useMemo, useRef, useState } from 'react';
 import { axisLeft, brushY, extent, line, scaleLinear, scalePoint, select } from 'd3';
 
 const AXES = [
@@ -8,7 +8,7 @@ const AXES = [
   { key: 'Previous_Scores', label: 'Previous Scores' },
   { key: 'Exam_Score', label: 'Exam Score' },
 ];
-const WIDTH = 900;
+const DEFAULT_WIDTH = 900;
 const HEIGHT = 320;
 const TOP = 46;
 const BOTTOM = 300;
@@ -21,9 +21,12 @@ function matchesRanges(row, ranges) {
   ));
 }
 
-function drawChart(node, rows, publishRanges) {
+function drawChart(node, rows, width, publishRanges) {
   const svg = select(node);
-  const x = scalePoint().domain(AXES.map(({ key }) => key)).range([78, WIDTH - 78]);
+  svg.style('--parallel-opacity', Math.min(0.4, 2.2 / Math.sqrt(rows.length)));
+  const compact = width < 560;
+  const inset = compact ? 32 : 74;
+  const x = scalePoint().domain(AXES.map(({ key }) => key)).range([inset, width - inset]);
   const y = {};
   for (const { key } of AXES) {
     const [low, high] = extent(rows, (row) => row[key]);
@@ -53,6 +56,9 @@ function drawChart(node, rows, publishRanges) {
         ? 'parallel-line is-selected'
         : 'parallel-line is-muted';
     });
+    svg.selectAll('.parallel-axis').classed('is-active', function setActiveAxis() {
+      return Object.hasOwn(activeRanges, select(this).attr('data-dimension'));
+    });
   }
 
   for (const { key, label } of AXES) {
@@ -60,9 +66,19 @@ function drawChart(node, rows, publishRanges) {
       .attr('class', 'parallel-axis')
       .attr('data-dimension', key)
       .attr('transform', `translate(${x(key)},0)`);
-    axis.append('g').call(axisLeft(y[key]).ticks(5));
-    axis.append('text').attr('class', 'parallel-axis-label')
-      .attr('text-anchor', 'middle').attr('y', 22).text(label);
+    const tickFormat = key === 'Attendance' ? (value) => `${value}%` : null;
+    axis.append('g').call(axisLeft(y[key]).ticks(5).tickFormat(tickFormat));
+    const heading = axis.append('text')
+      .attr('class', width < 360 ? 'parallel-axis-label is-compact' : 'parallel-axis-label')
+      .attr('text-anchor', 'middle')
+      .attr('y', compact ? 15 : 22);
+    if (compact) {
+      label.split(' ').forEach((word, index) => {
+        heading.append('tspan').attr('x', 0).attr('dy', index ? '1.1em' : 0).text(word);
+      });
+    } else {
+      heading.text(label);
+    }
 
     const brush = brushY()
       .extent([[-12, TOP], [12, BOTTOM]])
@@ -97,9 +113,11 @@ export function ParallelCoordinates({ id, rows = EMPTY_ROWS, ranges = EMPTY_RANG
   const svgRef = useRef(null);
   const applyRanges = useRef(null);
   const publishRanges = useRef(null);
+  const [width, setWidth] = useState(DEFAULT_WIDTH);
   const completeRows = useMemo(() => rows.filter((row) => (
     AXES.every(({ key }) => Number.isFinite(row[key]))
   )), [rows]);
+  const hasRows = completeRows.length > 0;
 
   useEffect(() => {
     publishRanges.current = (next) => setProps?.({ ranges: next });
@@ -108,25 +126,40 @@ export function ParallelCoordinates({ id, rows = EMPTY_ROWS, ranges = EMPTY_RANG
   useEffect(() => {
     const node = svgRef.current;
     if (!node) return;
-    applyRanges.current = drawChart(node, completeRows, (next) => publishRanges.current(next));
+    const observer = new globalThis.ResizeObserver(([entry]) => {
+      if (entry.contentRect.width > 0) {
+        setWidth(Math.max(270, Math.round(entry.contentRect.width)));
+      }
+    });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [hasRows]);
+
+  useEffect(() => {
+    const node = svgRef.current;
+    if (!node) return;
+    applyRanges.current = drawChart(node, completeRows, width, (next) => publishRanges.current(next));
     return () => {
       select(node).selectAll('*').remove();
       applyRanges.current = null;
     };
-  }, [completeRows]);
+  }, [completeRows, width]);
 
   useEffect(() => {
     applyRanges.current?.(ranges);
-  }, [completeRows, ranges]);
+  }, [completeRows, ranges, width]);
 
   const hasBrush = Object.keys(ranges).length > 0;
   const count = hasBrush
     ? completeRows.filter((row) => matchesRanges(row, ranges)).length
     : completeRows.length;
+  const activeAxisLabels = AXES
+    .filter(({ key }) => Object.hasOwn(ranges, key))
+    .map(({ label }) => label);
 
   return h('section', { id, className: 'parallel-coordinates' },
     h('h2', null, 'Student Performance Explorer'),
-    completeRows.length > 0
+    hasRows
       ? h('div', null,
         h('p', null, 'Drag on one or more axes to select students. Hover over a line for its values.'),
         h('div', { className: 'parallel-controls' },
@@ -137,10 +170,12 @@ export function ParallelCoordinates({ id, rows = EMPTY_ROWS, ranges = EMPTY_RANG
           }, 'Clear Brushes'),
           h('span', { role: 'status' },
             `${count.toLocaleString('en-US')} of ${completeRows.length.toLocaleString('en-US')} charted students selected`),
+          hasBrush && h('span', { className: 'parallel-active-axes' },
+            `Brushed axes: ${activeAxisLabels.join(', ')}`),
         ),
         h('svg', {
           ref: svgRef,
-          viewBox: `0 0 ${WIDTH} ${HEIGHT}`,
+          viewBox: `0 0 ${width} ${HEIGHT}`,
           role: 'img',
           'aria-label': 'Parallel coordinates chart with five student performance axes',
         }),

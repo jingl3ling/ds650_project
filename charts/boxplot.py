@@ -19,6 +19,7 @@ def create_boxplot(students=None):
     else:
         scores = students.dropna(subset=["Family_Income", "Exam_Score"])
         if not scores.empty:
+            group_counts = scores["Family_Income"].value_counts()
             figure.add_box(
                 x=scores["Family_Income"].tolist(),
                 y=scores["Exam_Score"].tolist(),
@@ -27,6 +28,16 @@ def create_boxplot(students=None):
                 quartilemethod="linear",
                 hoveron="boxes+points",
                 line=dict(color="#1c6bae"),
+                fillcolor="#dceaf5",
+                marker=dict(color="#1c6bae", size=6, opacity=0.72),
+            )
+            figure.update_xaxes(
+                tickmode="array",
+                tickvals=INCOME_ORDER,
+                ticktext=[
+                    f"{level}<br>n={group_counts.get(level, 0):,}"
+                    for level in INCOME_ORDER
+                ],
             )
             return figure
         message = "No students with a family income group and exam score match this selection."
