@@ -34,7 +34,7 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual(result.status_code, 200)
         return result.get_json()["response"]
 
-    def update_charts(self, records, school_type):
+    def update_charts(self, records, school_type, ranges=None):
         result = self.client.post(
             "/_dash-update-component",
             json={
@@ -46,6 +46,7 @@ class DashboardTests(unittest.TestCase):
                 "inputs": [
                     {"id": "student-data", "property": "data", "value": records},
                     {"id": "school-type", "property": "value", "value": school_type},
+                    {"id": "parallel-coordinates", "property": "ranges", "value": ranges or {}},
                 ],
                 "changedPropIds": ["school-type.value"],
             },
@@ -111,7 +112,7 @@ class DashboardTests(unittest.TestCase):
         charts = self.update_charts(records, "Other")
         self.assertEqual(charts["family-income-boxplot"]["figure"]["data"], [])
 
-    def update_histogram(self, records, school_type, bin_width):
+    def update_histogram(self, records, school_type, bin_width, ranges=None):
         result = self.client.post(
             "/_dash-update-component",
             json={
@@ -121,6 +122,7 @@ class DashboardTests(unittest.TestCase):
                     {"id": "student-data", "property": "data", "value": records},
                     {"id": "school-type", "property": "value", "value": school_type},
                     {"id": "score-bin-width", "property": "value", "value": bin_width},
+                    {"id": "parallel-coordinates", "property": "ranges", "value": ranges or {}},
                 ],
                 "changedPropIds": ["score-bin-width.value"],
             },
@@ -153,3 +155,20 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual(bars["customdata"][-1], "100 to <105")
         self.assertEqual(sum(bars["y"]), 4)
         self.assertEqual(self.update_histogram(records, "Other", 5)["data"], [])
+
+    def test_parallel_brush_filters_all_three_charts(self):
+        response = self.upload_csv(
+            "Hours_Studied,Attendance,Sleep_Hours,Previous_Scores,Exam_Score,"
+            "Motivation_Level,School_Type,Family_Income\n"
+            "10,90,7,74,60,High,Public,Medium\n"
+            "20,89,7,82,80,High,Public,Low\n"
+            "24,92,8,85,101,Low,Private,High\n"
+            "18,91,,82,82,High,Public,Low\n"
+        )
+        records = response["student-data"]["data"]
+        ranges = {"Attendance": [89, 100], "Hours_Studied": [15, 30]}
+        charts = self.update_charts(records, "Public", ranges)
+        scatter = charts["study-hours-scatter"]["figure"]["data"]
+        self.assertEqual([trace["name"] for trace in scatter], ["High"])
+        self.assertEqual(charts["family-income-boxplot"]["figure"]["data"][0]["y"], [80])
+        self.assertEqual(self.update_histogram(records, "Public", 5, ranges)["data"][0]["y"], [1])

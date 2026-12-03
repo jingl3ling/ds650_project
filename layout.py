@@ -4,6 +4,7 @@ from charts.boxplot import create_boxplot
 from charts.histogram import BIN_WIDTHS, DEFAULT_BIN_WIDTH, create_histogram
 from charts.scatter import empty_scatter
 from data_utils import MAX_CSV_BYTES
+from student_dashboard_components import ParallelCoordinates
 
 
 def create_layout():
@@ -32,6 +33,7 @@ def create_layout():
                 ],
                 style={"maxWidth": "20rem"},
             ),
+            ParallelCoordinates(id="parallel-coordinates"),
             dcc.Graph(
                 id="study-hours-scatter",
                 figure=empty_scatter("Upload a CSV to view the scatter plot."),

@@ -11,9 +11,26 @@ python app.py
 
 Open `http://127.0.0.1:8050` and upload `data/StudentPerformanceFactors.csv`. The upload accepts a UTF-8, comma-separated CSV with the columns needed for the planned charts (up to 2 MB). A successful upload shows its row and column counts. The app keeps the chart fields in browser memory for the current page.
 
-Use **School Type** to filter all three charts. The scatter plot colors students by motivation level and refits its trend line for the selection. The box plot compares exam score distributions by family income. Hover over a box to see its median and quartiles, or hover over an outlier to see its score. The box plot uses rows with both an income group and an exam score.
+Use **School Type** to filter all four charts. The scatter plot colors students by motivation level and refits its trend line for the selection. The box plot compares exam score distributions by family income. Hover over a box to see its median and quartiles, or hover over an outlier to see its score. The box plot uses rows with both an income group and an exam score.
 
 The histogram counts students in each score interval. Use **Score Bin Width** to choose intervals of 1, 2, 5, or 10 points. Hover over a bar to see its interval and student count.
+
+In **Student Performance Explorer**, drag along one or more axes to filter the three Plotly charts to students who match every brushed range. The explorer uses rows with all five axis values. The Plotly charts can still use incomplete rows when there is no brush and their own required values are present. **Clear Brushes**, a new upload, or a change to **School Type** clears the selection.
+
+## Develop the Dash component
+
+Dash serves the built component from `student_dashboard_components/`, so running the app only requires Python. After changing the React or D3 source, use Node.js 24 to rebuild the component and include the updated bundle and license file with the source change.
+
+```text
+cd components
+npm ci
+npm run check
+npm run build
+npx playwright install chromium
+npm run test:e2e
+```
+
+The browser test starts Dash on port 8061. Run the Python callback tests from the repository root with `python -m unittest discover -s tests -v`.
 
 ## Data
 

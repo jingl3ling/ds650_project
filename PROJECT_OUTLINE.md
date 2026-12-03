@@ -58,10 +58,10 @@ The initial audit of the checked-in CSV verified 6,607 rows, 20 columns, 7 numer
 - [ ] Verify dataset license and provenance on the source record.
 - [x] Establish runnable Dash app and repository structure with basic GitHub CI.
 - [x] Implement validated CSV upload and shared school-type filtering.
-- [x] Implement three Plotly charts (Chart 3 complete locally at the time of this review).
+- [x] Implement three Plotly charts.
 - [ ] Add global motivation filtering and dynamic KPIs.
-- [ ] Implement React/D3 custom Dash component and brushing integration.
-- [ ] Cross-chart filtering, reset, accessible responsive styling, and testing.
+- [x] Implement the React/D3 custom Dash component and link brushing to the three Plotly charts.
+- [ ] Complete dashboard-wide reset, responsive styling, and final accessibility testing.
 - [ ] Obtain repository-owner authorization for the Render connection, then deploy and test a fresh-session upload.
 - [ ] IEEE report with what/why/how, visual channels, rejected alternatives, and limitations.
 - [ ] Presentation and documented member contributions.

@@ -1,4 +1,5 @@
 import json
+from math import isfinite
 
 import pandas as pd
 from dash import Input, Output, State, no_update
@@ -6,13 +7,26 @@ from dash import Input, Output, State, no_update
 from charts.boxplot import create_boxplot
 from charts.histogram import create_histogram
 from charts.scatter import create_scatter, empty_scatter
-from data_utils import REQUIRED_COLUMNS, parse_uploaded_csv
+from data_utils import NUMERIC_COLUMNS, REQUIRED_COLUMNS, parse_uploaded_csv
 
 
-def students_for_school(records, school_type):
+def filter_students(records, school_type, brush_ranges=None):
     students = pd.DataFrame(records)
     if school_type is not None:
         students = students[students["School_Type"] == school_type]
+    has_brush = False
+    if isinstance(brush_ranges, dict):
+        for column in NUMERIC_COLUMNS:
+            bounds = brush_ranges.get(column)
+            if not isinstance(bounds, list) or len(bounds) != 2:
+                continue
+            if not all(type(value) in (int, float) and isfinite(value) for value in bounds):
+                continue
+            low, high = bounds
+            students = students[students[column].between(low, high)]
+            has_brush = True
+    if has_brush:
+        students = students.dropna(subset=list(NUMERIC_COLUMNS))
     return students
 
 
@@ -50,17 +64,32 @@ def register_callbacks(app):
         return school_types, None, not school_types
 
     @app.callback(
-        Output("study-hours-scatter", "figure"),
-        Output("family-income-boxplot", "figure"),
+        Output("parallel-coordinates", "rows"),
+        Output("parallel-coordinates", "ranges"),
         Input("student-data", "data"),
         Input("school-type", "value"),
         prevent_initial_call=True,
     )
-    def update_charts(records, school_type):
+    def update_parallel_coordinates(records, school_type):
+        if not records:
+            return [], {}
+        students = filter_students(records, school_type)
+        coordinates = students.loc[:, list(NUMERIC_COLUMNS)]
+        return json.loads(coordinates.to_json(orient="records")), {}
+
+    @app.callback(
+        Output("study-hours-scatter", "figure"),
+        Output("family-income-boxplot", "figure"),
+        Input("student-data", "data"),
+        Input("school-type", "value"),
+        Input("parallel-coordinates", "ranges"),
+        prevent_initial_call=True,
+    )
+    def update_charts(records, school_type, brush_ranges):
         if not records:
             return empty_scatter("Upload a CSV to view the scatter plot."), create_boxplot()
 
-        students = students_for_school(records, school_type)
+        students = filter_students(records, school_type, brush_ranges)
         return create_scatter(students), create_boxplot(students)
 
     @app.callback(
@@ -68,10 +97,11 @@ def register_callbacks(app):
         Input("student-data", "data"),
         Input("school-type", "value"),
         Input("score-bin-width", "value"),
+        Input("parallel-coordinates", "ranges"),
         prevent_initial_call=True,
     )
-    def update_histogram(records, school_type, bin_width):
+    def update_histogram(records, school_type, bin_width, brush_ranges):
         if not records:
             return create_histogram()
-        students = students_for_school(records, school_type)
+        students = filter_students(records, school_type, brush_ranges)
         return create_histogram(students, bin_width)

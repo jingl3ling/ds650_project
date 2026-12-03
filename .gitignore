@@ -1,4 +1,5 @@
 components/node_modules/
 components/dist/
+components/test-results/
 __pycache__/
 .venv/
