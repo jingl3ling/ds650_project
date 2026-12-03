@@ -17,6 +17,8 @@ Use **School Type** and **Motivation Level** to filter all four charts and the s
 
 Each KPI shows the full-upload baseline and the difference (selection minus baseline). Attendance differences are in percentage points (pp). The baseline and the descriptive comparisons at the bottom use the full valid upload and refresh on replacement. The scatter and box plot share the full upload's score range. At a fixed bin width, the histogram keeps its score range and adapts its zero-based count axis to the selection. The explorer axes use the full upload's complete profiles.
 
+**High Score Rate** is the share of students with a valid exam score strictly above the full upload's 75th percentile. The card shows the cutoff and the difference from the full-upload rate in percentage points. Ties at the cutoff can make the baseline differ from 25%.
+
 The scatter plot colors students by motivation level and refits its trend line for the selection. The box plot compares exam score distributions by family income. Hover over a box to see its median and quartiles, or hover over an outlier to see its score. The box plot uses rows with both an income group and an exam score.
 
 The histogram counts students in each score interval. Use **Score Bin Width** to choose intervals of 1, 2, 5, or 10 points. Hover over a bar to see its interval and student count.

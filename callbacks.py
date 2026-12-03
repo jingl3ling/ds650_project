@@ -39,16 +39,28 @@ def filter_students(students, school_type, motivation, brush_ranges=None):
     return students
 
 
-def mean_comparison(selected, full, decimals, unit, delta_unit):
-    selected_mean, full_mean = selected.mean(), full.mean()
-    value = "—" if pd.isna(selected_mean) else f"{selected_mean:,.{decimals}f}{unit}"
-    baseline = "—" if pd.isna(full_mean) else f"{full_mean:,.{decimals}f}{unit}"
-    if pd.isna(selected_mean) or pd.isna(full_mean):
+def format_comparison(selected, full, decimals, unit, delta_unit):
+    value = "—" if pd.isna(selected) else f"{selected:,.{decimals}f}{unit}"
+    baseline = "—" if pd.isna(full) else f"{full:,.{decimals}f}{unit}"
+    if pd.isna(selected) or pd.isna(full):
         return value, f"Full upload: {baseline} · Change: —"
 
-    change = round(selected_mean - full_mean, decimals)
+    change = round(selected - full, decimals)
     delta = f"{change:+,.{decimals}f}" if change else f"{0:.{decimals}f}"
     return value, f"Full upload: {baseline} · Change: {delta}{delta_unit}"
+
+
+def high_score_comparison(selected, full):
+    scored = full.dropna()
+    if scored.empty:
+        return "—", "Full upload: — · Change: —", "Cutoff unavailable: no exam scores."
+
+    cutoff = scored.quantile(0.75, interpolation="linear")
+    selected_rate = selected.dropna().gt(cutoff).mean() * 100
+    full_rate = scored.gt(cutoff).mean() * 100
+    rate, comparison = format_comparison(selected_rate, full_rate, 1, "%", " pp")
+    cutoff_label = str(float(cutoff)).removesuffix(".0")
+    return rate, comparison, f"Score > {cutoff_label} (full-upload 75th percentile)"
 
 
 def brush_description(ranges):
@@ -211,6 +223,9 @@ def register_callbacks(app):
         Output("summary-exam-score-comparison", "children"),
         Output("summary-study-hours-comparison", "children"),
         Output("summary-attendance-comparison", "children"),
+        Output("summary-high-score-rate", "children"),
+        Output("summary-high-score-rate-comparison", "children"),
+        Output("summary-high-score-rate-detail", "children"),
         Output("brush-status", "children"),
         Input("student-data", "data"),
         Input("school-type", "value"),
@@ -220,15 +235,16 @@ def register_callbacks(app):
     )
     def update_summary(records, school_type, motivation, brush_ranges):
         if not records:
-            return ("—",) * 4 + (None,) * 5
+            return ("—",) * 4 + (None,) * 4 + ("—", None, None, None)
         full = pd.DataFrame(records)
         ranges = valid_brush_ranges(brush_ranges)
         students = filter_students(full, school_type, motivation, ranges)
         selected_count = len(students)
         count_change = selected_count - len(full)
-        score, score_comparison = mean_comparison(students.Exam_Score, full.Exam_Score, 2, "", " pts")
-        hours, hours_comparison = mean_comparison(students.Hours_Studied, full.Hours_Studied, 1, "", " h")
-        attendance, attendance_comparison = mean_comparison(students.Attendance, full.Attendance, 1, "%", " pp")
+        score, score_comparison = format_comparison(students.Exam_Score.mean(), full.Exam_Score.mean(), 2, "", " pts")
+        hours, hours_comparison = format_comparison(students.Hours_Studied.mean(), full.Hours_Studied.mean(), 1, "", " h")
+        attendance, attendance_comparison = format_comparison(students.Attendance.mean(), full.Attendance.mean(), 1, "%", " pp")
+        high_rate, high_comparison, cutoff = high_score_comparison(students.Exam_Score, full.Exam_Score)
         criteria = html.Div(
             f"School Type: {school_type or 'All'} · Motivation Level: {motivation or 'All'}"
             f" · Selected: {selected_count:,} of {len(full):,} students"
@@ -237,5 +253,6 @@ def register_callbacks(app):
             f"{selected_count:,}", score, hours, attendance,
             f"Full upload: {len(full):,} · Change: {count_change:,}",
             score_comparison, hours_comparison, attendance_comparison,
+            high_rate, high_comparison, cutoff,
             [criteria, html.Div(brush_description(ranges))],
         )

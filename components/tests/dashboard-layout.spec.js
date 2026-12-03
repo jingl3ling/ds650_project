@@ -38,6 +38,8 @@ test('dashboard shows the latest chart layout on desktop and stacks charts on na
   await picker.setInputFiles(sample);
   await expect(body).toBeVisible();
   await expect(page.locator('#summary-students')).toHaveText('6,607');
+  await expect(page.locator('#summary-high-score-rate')).toHaveText('24.6%');
+  await expect(page.locator('#summary-high-score-rate-detail')).toContainText('Score > 69');
   await expectPlotsFitCards(page);
 
   const controls = ['#school-type', '#motivation-level', '#reset-filters']
@@ -80,6 +82,9 @@ test('dashboard shows the latest chart layout on desktop and stacks charts on na
   await expect(scatterHelp.locator('p')).toBeHidden();
 
   await page.setViewportSize({ width: 390, height: 844 });
+  const summaryGrid = page.locator('.summary-grid');
+  const highScoreCard = summaryGrid.locator('.summary-card').last();
+  expect((await highScoreCard.boundingBox()).width).toBeCloseTo((await summaryGrid.boundingBox()).width);
   await expect(page.locator('.parallel-axis-label tspan')).toHaveCount(10);
   await expectPlotsFitCards(page);
   const cards = await Promise.all(

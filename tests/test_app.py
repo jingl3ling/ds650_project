@@ -198,12 +198,18 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual(charts["family-income-boxplot"]["figure"]["data"][0]["y"], [80])
         self.assertEqual(self.update_histogram(records, "Public", 5, ranges)["data"][0]["y"], [1])
 
-    def update_summary(self, records, school_type, motivation, ranges=None, comparisons=False):
+    def update_summary(self, records, school_type, motivation, ranges=None, comparisons=False,
+                       high_scores=False):
         metrics = [
             "summary-students", "summary-exam-score",
             "summary-study-hours", "summary-attendance",
         ]
-        outputs = metrics + [f"{metric}-comparison" for metric in metrics] + ["brush-status"]
+        comparison_ids = [f"{metric}-comparison" for metric in metrics]
+        high_score_ids = [
+            "summary-high-score-rate", "summary-high-score-rate-comparison",
+            "summary-high-score-rate-detail",
+        ]
+        outputs = metrics + comparison_ids + high_score_ids + ["brush-status"]
         result = self.client.post(
             "/_dash-update-component",
             json={
@@ -220,7 +226,9 @@ class DashboardTests(unittest.TestCase):
         )
         self.assertEqual(result.status_code, 200)
         response = result.get_json()["response"]
-        return [response[metric]["children"] for metric in (outputs[4:8] if comparisons else metrics)]
+        if high_scores:
+            return [response[metric]["children"] for metric in high_score_ids]
+        return [response[metric]["children"] for metric in (comparison_ids if comparisons else metrics)]
 
     def test_summary_matches_charts_and_skips_missing_values_in_averages(self):
         response = self.upload_csv(
@@ -272,3 +280,28 @@ class DashboardTests(unittest.TestCase):
             self.update_summary(replacement, None, None, comparisons=True)[1],
             "Full upload: 95.00 · Change: 0.00 pts",
         )
+
+    def test_high_score_rate_uses_fixed_cutoff_and_excludes_ties_and_missing_scores(self):
+        records = self.upload_csv(
+            "Hours_Studied,Attendance,Sleep_Hours,Previous_Scores,Exam_Score,"
+            "Motivation_Level,School_Type,Family_Income\n"
+            "10,75,7,74,60,Low,Public,Medium\n"
+            "12,80,7,74,69,High,Public,Medium\n"
+            "14,82,7,74,69,Low,Private,Medium\n"
+            "16,85,7,74,69,Low,Private,Medium\n"
+            "24,95,8,85,80,High,Public,High\n"
+            "20,90,8,85,,High,Public,High\n"
+        )["student-data"]["data"]
+        cutoff = "Score > 69 (full-upload 75th percentile)"
+        self.assertEqual(self.update_summary(records, "Public", "High", high_scores=True), [
+            "50.0%", "Full upload: 20.0% · Change: +30.0 pp", cutoff,
+        ])
+        self.assertEqual(self.update_summary(
+            records, "Public", "High", {"Attendance": [90, 100]}, high_scores=True,
+        ), ["100.0%", "Full upload: 20.0% · Change: +80.0 pp", cutoff])
+        self.assertEqual(self.update_summary(records, "Private", "High", high_scores=True), [
+            "—", "Full upload: 20.0% · Change: —", cutoff,
+        ])
+        self.assertEqual(self.update_summary(
+            [dict(records[0], Exam_Score=None)], None, None, high_scores=True,
+        ), ["—", "Full upload: — · Change: —", "Cutoff unavailable: no exam scores."])

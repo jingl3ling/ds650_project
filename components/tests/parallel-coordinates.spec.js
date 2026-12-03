@@ -77,6 +77,8 @@ test('D3 brushing filters the histogram and clears on request or replacement upl
   await expect(count).toHaveText('2 of 2 charted students selected');
   await expect(bars).toHaveCount(2);
   await expect(page.locator('#summary-exam-score-comparison')).toHaveText('Full upload: 78.00 · Change: 0.00 pts');
+  await expect(page.locator('#summary-high-score-rate')).toHaveText('50.0%');
+  await expect(page.locator('#summary-high-score-rate-detail')).toContainText('Score > 81');
   await expect(explorer.locator('.chart-insight')).toContainText('median study time is 12 hours');
 
   const sample = fileURLToPath(new URL('../../data/StudentPerformanceFactors.csv', import.meta.url));
@@ -100,11 +102,13 @@ test('global filters and brushing update the summary, and reset restores the upl
   ]);
 
   const summaryCount = page.locator('#summary-students');
+  const highScoreRate = page.locator('#summary-high-score-rate');
   const school = page.locator('#school-type');
   const motivation = page.locator('#motivation-level');
   const binWidth = page.locator('#score-bin-width');
   const explorer = page.locator('#parallel-coordinates');
   await expect(summaryCount).toHaveText('5');
+  await expect(highScoreRate).toHaveText('20.0%');
   await school.click();
   await page.getByRole('listbox').getByText('Public', { exact: true }).click();
   await expect(summaryCount).toHaveText('4');
@@ -118,6 +122,9 @@ test('global filters and brushing update the summary, and reset restores the upl
   await page.getByRole('listbox').getByText('10 points', { exact: true }).click();
   await dragAxis(page, 'Attendance', 0.34, 0.46);
   await expect(summaryCount).toHaveText('1');
+  await expect(highScoreRate).toHaveText('0.0%');
+  await expect(page.locator('#summary-high-score-rate-comparison')).toHaveText('Full upload: 20.0% · Change: -20.0 pp');
+  await expect(page.locator('#summary-high-score-rate-detail')).toContainText('Score > 90');
   await expect(explorer.locator('.chart-insight')).toHaveText('Five measures describe each complete student profile.');
   await expect(page.locator('#summary-study-hours')).toHaveText('12.0');
   await expect(page.locator('#summary-attendance')).toHaveText('80.0%');
@@ -126,6 +133,8 @@ test('global filters and brushing update the summary, and reset restores the upl
 
   await reset.click();
   await expect(summaryCount).toHaveText('5');
+  await expect(highScoreRate).toHaveText('20.0%');
+  await expect(page.locator('#summary-high-score-rate-comparison')).toHaveText('Full upload: 20.0% · Change: 0.0 pp');
   await expect(school).toContainText('All school types');
   await expect(motivation).toContainText('All motivation levels');
   await expect(binWidth).toContainText('5 points');

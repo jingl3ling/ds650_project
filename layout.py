@@ -9,15 +9,15 @@ from interpretation import BOX_SUMMARY, HISTOGRAM_SUMMARY, SCATTER_SUMMARY
 from student_dashboard_components import ParallelCoordinates
 
 
-def summary_card(label, value_id):
+def summary_card(label, value_id, show_detail=False):
+    metric = [
+        html.Span("—", id=value_id),
+        html.Span(id=f"{value_id}-comparison", className="summary-comparison"),
+    ]
+    if show_detail:
+        metric.append(html.Span(id=f"{value_id}-detail", className="summary-comparison"))
     return html.Div(
-        [
-            html.Dt(label),
-            html.Dd([
-                html.Span("—", id=value_id),
-                html.Span(id=f"{value_id}-comparison", className="summary-comparison"),
-            ]),
-        ],
+        [html.Dt(label), html.Dd(metric)],
         className="summary-card",
     )
 
@@ -176,6 +176,7 @@ def create_layout():
                             summary_card("Average Exam Score", "summary-exam-score"),
                             summary_card("Average Study Hours", "summary-study-hours"),
                             summary_card("Average Attendance", "summary-attendance"),
+                            summary_card("High Score Rate", "summary-high-score-rate", show_detail=True),
                         ],
                         className="summary-grid",
                         **{"aria-label": "Selected student summary"},
