@@ -11,7 +11,9 @@ python app.py
 
 Open `http://127.0.0.1:8050` and upload `data/StudentPerformanceFactors.csv`. The upload accepts a UTF-8, comma-separated CSV with the columns needed for the planned charts (up to 2 MB). A successful upload shows its row and column counts. The app keeps the chart fields in browser memory for the current page.
 
-Use **School Type** to filter both charts. The scatter plot colors students by motivation level and refits its trend line for the selection. The box plot compares exam score distributions by family income. Hover over a box to see its median and quartiles, or hover over an outlier to see its score. The box plot uses rows with both an income group and an exam score.
+Use **School Type** to filter all three charts. The scatter plot colors students by motivation level and refits its trend line for the selection. The box plot compares exam score distributions by family income. Hover over a box to see its median and quartiles, or hover over an outlier to see its score. The box plot uses rows with both an income group and an exam score.
+
+The histogram counts students in each score interval. Use **Score Bin Width** to choose intervals of 1, 2, 5, or 10 points. Hover over a bar to see its interval and student count.
 
 ## Data
 

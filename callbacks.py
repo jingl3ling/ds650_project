@@ -4,8 +4,16 @@ import pandas as pd
 from dash import Input, Output, State, no_update
 
 from charts.boxplot import create_boxplot
+from charts.histogram import create_histogram
 from charts.scatter import create_scatter, empty_scatter
 from data_utils import REQUIRED_COLUMNS, parse_uploaded_csv
+
+
+def students_for_school(records, school_type):
+    students = pd.DataFrame(records)
+    if school_type is not None:
+        students = students[students["School_Type"] == school_type]
+    return students
 
 
 def register_callbacks(app):
@@ -52,7 +60,18 @@ def register_callbacks(app):
         if not records:
             return empty_scatter("Upload a CSV to view the scatter plot."), create_boxplot()
 
-        students = pd.DataFrame(records)
-        if school_type is not None:
-            students = students[students["School_Type"] == school_type]
+        students = students_for_school(records, school_type)
         return create_scatter(students), create_boxplot(students)
+
+    @app.callback(
+        Output("exam-score-histogram", "figure"),
+        Input("student-data", "data"),
+        Input("school-type", "value"),
+        Input("score-bin-width", "value"),
+        prevent_initial_call=True,
+    )
+    def update_histogram(records, school_type, bin_width):
+        if not records:
+            return create_histogram()
+        students = students_for_school(records, school_type)
+        return create_histogram(students, bin_width)

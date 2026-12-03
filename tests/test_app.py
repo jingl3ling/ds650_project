@@ -110,3 +110,46 @@ class DashboardTests(unittest.TestCase):
 
         charts = self.update_charts(records, "Other")
         self.assertEqual(charts["family-income-boxplot"]["figure"]["data"], [])
+
+    def update_histogram(self, records, school_type, bin_width):
+        result = self.client.post(
+            "/_dash-update-component",
+            json={
+                "output": "exam-score-histogram.figure",
+                "outputs": {"id": "exam-score-histogram", "property": "figure"},
+                "inputs": [
+                    {"id": "student-data", "property": "data", "value": records},
+                    {"id": "school-type", "property": "value", "value": school_type},
+                    {"id": "score-bin-width", "property": "value", "value": bin_width},
+                ],
+                "changedPropIds": ["score-bin-width.value"],
+            },
+        )
+        self.assertEqual(result.status_code, 200)
+        return result.get_json()["response"]["exam-score-histogram"]["figure"]
+
+    def test_histogram_bins_filtered_scores(self):
+        response = self.upload_csv(
+            "Hours_Studied,Attendance,Sleep_Hours,Previous_Scores,Exam_Score,"
+            "Motivation_Level,School_Type,Family_Income\n"
+            "10,85,7,74,69,High,Public,Medium\n"
+            "20,90,7,82,70,High,Public,Medium\n"
+            "22,90,7,83,74,High,Public,Medium\n"
+            "15,95,8,85,101,Low,Private,High\n"
+            "13,85,7,80,,Medium,Public,Low\n"
+        )
+        records = response["student-data"]["data"]
+        bars = self.update_histogram(records, "Public", 5)["data"][0]
+        self.assertEqual(bars["customdata"], ["65 to <70", "70 to <75"])
+        self.assertEqual(bars["y"], [1, 2])
+        self.assertEqual(bars["width"], 5)
+
+        bars = self.update_histogram(records, "Public", 10)["data"][0]
+        self.assertEqual(bars["customdata"], ["60 to <70", "70 to <80"])
+        self.assertEqual(bars["y"], [1, 2])
+        self.assertEqual(bars["width"], 10)
+
+        bars = self.update_histogram(records, None, 5)["data"][0]
+        self.assertEqual(bars["customdata"][-1], "100 to <105")
+        self.assertEqual(sum(bars["y"]), 4)
+        self.assertEqual(self.update_histogram(records, "Other", 5)["data"], [])
