@@ -10,6 +10,7 @@ LABELS = {
     "Motivation_Level": "Motivation Level",
     "Attendance": "Attendance",
     "School_Type": "School Type",
+    "Parental_Involvement": "Parental Involvement",
 }
 MOTIVATION_COLORS = {
     "Low": "#a23a69",
@@ -41,12 +42,13 @@ def create_scatter(students):
 
     points["Motivation_Level"] = points["Motivation_Level"].fillna("Unknown")
     points["School_Type"] = points["School_Type"].fillna("Unknown")
+    points["Parental_Involvement"] = points["Parental_Involvement"].fillna("Unknown")
     figure = px.scatter(
         points,
         x="Hours_Studied",
         y="Exam_Score",
         color="Motivation_Level",
-        hover_data=["Attendance", "School_Type"],
+        hover_data=["Attendance", "School_Type", "Parental_Involvement"],
         labels=LABELS,
         title=TITLE,
         category_orders={"Motivation_Level": list(MOTIVATION_COLORS)},
@@ -63,6 +65,7 @@ def create_scatter(students):
             "Exam score: %{y:.1f}<br>"
             "Attendance: %{customdata[0]:.1f}%<br>"
             "School type: %{customdata[1]}"
+            "Parental involvement: %{customdata[2]}"
             "<extra>Motivation: %{fullData.name}</extra>"
         ),
     )
