@@ -183,7 +183,7 @@ export function ParallelCoordinates({
   return h('section', { id, className: 'parallel-coordinates', 'aria-labelledby': `${id}-heading` },
     h('div', { className: 'chart-card-header' },
       h('div', { className: 'chart-card-intro' },
-        h('h2', { id: `${id}-heading` }, 'Student Performance Explorer'),
+        h('h2', { id: `${id}-heading` }, 'Exam scores are clustered around 70 regardless of other factors'),
         h('p', { className: 'chart-insight' }, insight),
         h('details', { className: 'chart-help' },
           h('summary', null, 'How to read'),
