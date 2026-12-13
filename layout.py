@@ -150,6 +150,13 @@ def create_layout():
                                         placeholder="All motivation levels",
                                         disabled=True,
                                     ),
+                                    dropdown_field(
+                                        "Parental Involvement",
+                                        "parental-involvement",
+                                        options=[],
+                                        placeholder="All parental involvement levels",
+                                        disabled=True,
+                                    ),
                                     html.Button(
                                         "Reset Filters",
                                         id="reset-filters",
