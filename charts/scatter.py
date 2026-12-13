@@ -3,7 +3,7 @@ from statistics import linear_regression
 import plotly.express as px
 import plotly.graph_objects as go
 
-TITLE = "Study Hours vs. Exam Scores"
+TITLE = "Motivation level mediates the positive relationship between hours studied and exam score"
 LABELS = {
     "Hours_Studied": "Hours Studied",
     "Exam_Score": "Exam Score",

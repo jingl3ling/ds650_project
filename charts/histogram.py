@@ -3,7 +3,7 @@ from math import floor
 
 import plotly.graph_objects as go
 
-TITLE = "Exam Score Distribution"
+TITLE = "School type has little effect on student exam score distribution"
 BIN_WIDTHS = (1, 2, 5, 10)
 DEFAULT_BIN_WIDTH = 5
 
