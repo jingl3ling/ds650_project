@@ -1,6 +1,6 @@
 import plotly.graph_objects as go
 
-TITLE = "Exam Scores Across Family Income Levels"
+TITLE = "Family income and parental involvement are not strong predictors of academic performance"
 INCOME_ORDER = ["Low", "Medium", "High"]
 
 
