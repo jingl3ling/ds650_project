@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 
 const HEADER = 'Hours_Studied,Attendance,Sleep_Hours,Previous_Scores,Exam_Score,'
-  + 'Motivation_Level,School_Type,Family_Income';
+  + 'Motivation_Level,School_Type,Family_Income,Parental_Involvement';
 
 async function uploadStudents(page, name, rows) {
   await page.locator('#csv-upload input[type=file]').setInputFiles({
@@ -25,10 +25,10 @@ async function dragAxis(page, dimension, start, end) {
 test('D3 brushing filters the histogram and clears on request or replacement upload', async ({ page }) => {
   await page.goto('/');
   await uploadStudents(page, 'students.csv', [
-    '6,50,7,60,60,Low,Public,Low',
-    '9,70,7,70,63,Medium,Public,Medium',
-    '15,90,8,82,80,High,Public,Medium',
-    '20,100,8,90,100,High,Private,High',
+    '6,50,7,60,60,Low,Public,Low,Low',
+    '9,70,7,70,63,Medium,Public,Medium,Medium',
+    '15,90,8,82,80,High,Public,Medium,Medium',
+    '20,100,8,90,100,High,Private,High,High',
   ]);
 
   const explorer = page.locator('#parallel-coordinates');
@@ -71,8 +71,8 @@ test('D3 brushing filters the histogram and clears on request or replacement upl
 
   await brushAttendance();
   await uploadStudents(page, 'replacement.csv', [
-    '8,75,7,70,72,Medium,Public,Medium',
-    '16,85,8,80,84,High,Public,High',
+    '8,75,7,70,72,Medium,Public,Medium,Medium',
+    '16,85,8,80,84,High,Public,High,High',
   ]);
   await expect(count).toHaveText('2 of 2 charted students selected');
   await expect(bars).toHaveCount(2);
@@ -94,17 +94,18 @@ test('global filters and brushing update the summary, and reset restores the upl
   const reset = page.locator('#reset-filters');
   await expect(reset).toBeHidden();
   await uploadStudents(page, 'students.csv', [
-    '6,50,7,60,60,Low,Public,Low',
-    '7,70,7,70,70,High,Public,Medium',
-    '12,80,8,82,80,High,Public,Medium',
-    '20,90,8,86,90,High,Public,High',
-    '25,100,8,90,100,High,Private,High',
+    '6,50,7,60,60,Low,Public,Low,Low',
+    '7,70,7,70,70,High,Public,Medium,Medium',
+    '12,80,8,82,80,High,Public,Medium,Medium',
+    '20,90,8,86,90,High,Public,High,High',
+    '25,100,8,90,100,High,Private,High,High',
   ]);
 
   const summaryCount = page.locator('#summary-students');
   const highScoreRate = page.locator('#summary-high-score-rate');
   const school = page.locator('#school-type');
   const motivation = page.locator('#motivation-level');
+  const involvement = page.locator('#parental-involvement');
   const binWidth = page.locator('#score-bin-width');
   const explorer = page.locator('#parallel-coordinates');
   await expect(summaryCount).toHaveText('5');
@@ -129,7 +130,19 @@ test('global filters and brushing update the summary, and reset restores the upl
   await expect(page.locator('#summary-study-hours')).toHaveText('12.0');
   await expect(page.locator('#summary-attendance')).toHaveText('80.0%');
   await expect(page.locator('#summary-attendance-comparison')).toHaveText('Full upload: 78.0% · Change: +2.0 pp');
-  await expect(page.locator('#brush-status')).toContainText('School Type: Public · Motivation Level: High · Selected: 1 of 5 students');
+  await involvement.click();
+  const options = page.getByRole('listbox').getByRole('option');
+  await expect(options).toHaveText(['All involvement levels', 'Low', 'Medium', 'High']);
+  await options.getByText('Medium', { exact: true }).click();
+  await expect(explorer.getByRole('status')).toHaveText('2 of 2 charted students selected');
+  await expect(summaryCount).toHaveText('2');
+  await expect(page.locator('#brush-status')).toContainText('D3 brush: None.');
+  await expect(page.locator('#upload-interpretation')).toContainText(
+    'Low 60.00 (n=1), Medium 75.00 (n=2), High 95.00 (n=2). The highest and lowest means differ by 35.00 points',
+  );
+  await dragAxis(page, 'Attendance', 0.34, 0.46);
+  await expect(summaryCount).toHaveText('1');
+  await expect(page.locator('#brush-status')).toContainText('School Type: Public · Motivation Level: High · Parental Involvement: Medium · Selected: 1 of 5 students');
 
   await reset.click();
   await expect(summaryCount).toHaveText('5');
@@ -137,14 +150,31 @@ test('global filters and brushing update the summary, and reset restores the upl
   await expect(page.locator('#summary-high-score-rate-comparison')).toHaveText('Full upload: 20.0% · Change: 0.0 pp');
   await expect(school).toContainText('All school types');
   await expect(motivation).toContainText('All motivation levels');
+  await expect(involvement).toContainText('All involvement levels');
   await expect(binWidth).toContainText('5 points');
   await expect(explorer.getByRole('button', { name: 'Clear Brushes' })).toBeDisabled();
   await expect(page.locator('#summary-attendance-comparison')).toHaveText('Full upload: 78.0% · Change: 0.0 pp');
-  await expect(page.locator('#brush-status')).toContainText('School Type: All · Motivation Level: All · Selected: 5 of 5 students');
+  await expect(page.locator('#brush-status')).toContainText('School Type: All · Motivation Level: All · Parental Involvement: All · Selected: 5 of 5 students');
   await expect(page.locator('#brush-status')).toContainText('D3 brush: None.');
 
   await dragAxis(page, 'Attendance', 0.34, 0.46);
   await expect(summaryCount).toHaveText('1');
   await reset.click();
   await expect(summaryCount).toHaveText('5');
+
+  await involvement.click();
+  await options.getByText('High', { exact: true }).click();
+  await expect(summaryCount).toHaveText('2');
+  await uploadStudents(page, 'invalid.csv', ['8,75,7,70,72,Medium,Public,Medium']);
+  await expect(page.locator('#upload-status')).toContainText('Upload failed');
+  await expect(involvement).toContainText('High');
+  await expect(summaryCount).toHaveText('2');
+  await uploadStudents(page, 'replacement.csv', [
+    '8,75,7,70,72,Medium,Public,Medium,Low',
+    '16,85,8,80,84,High,Public,High,',
+  ]);
+  await expect(involvement).toContainText('All involvement levels');
+  await expect(summaryCount).toHaveText('2');
+  await involvement.click();
+  await expect(options).toHaveText(['All involvement levels', 'Low']);
 });

@@ -10,8 +10,9 @@ NUMERIC_COLUMNS = (
     "Hours_Studied", "Attendance", "Sleep_Hours", "Previous_Scores",
     "Exam_Score",
 )
-CATEGORICAL_COLUMNS = ("Motivation_Level", "School_Type", "Family_Income")
+CATEGORICAL_COLUMNS = ("Motivation_Level", "School_Type", "Family_Income", "Parental_Involvement")
 REQUIRED_COLUMNS = NUMERIC_COLUMNS + CATEGORICAL_COLUMNS
+INVOLVEMENT_LEVELS = ("Low", "Medium", "High")
 
 
 def parse_uploaded_csv(contents, filename):

@@ -183,7 +183,7 @@ export function ParallelCoordinates({
   return h('section', { id, className: 'parallel-coordinates', 'aria-labelledby': `${id}-heading` },
     h('div', { className: 'chart-card-header' },
       h('div', { className: 'chart-card-intro' },
-        h('h2', { id: `${id}-heading` }, 'Student Performance Explorer'),
+        h('h2', { id: `${id}-heading` }, 'Explore How Student Habits and Academic Performance Vary Together'),
         h('p', { className: 'chart-insight' }, insight),
         h('details', { className: 'chart-help' },
           h('summary', null, 'How to read'),

@@ -2,6 +2,7 @@
 
 from math import isfinite
 
+from data_utils import INVOLVEMENT_LEVELS
 
 SCATTER_SUMMARY = "Study hours and exam scores for students with both values."
 BOX_SUMMARY = "Exam score distributions by family income group."
@@ -58,6 +59,24 @@ def describe_patterns(students):
             f"({groups.index[0]}, n={int(low['count']):,}) to {high['mean']:.2f} "
             f"({groups.index[-1]}, n={int(high['count']):,}), "
             f"a spread of {high['mean'] - low['mean']:.2f} points using unrounded means."
+        )
+
+    involvement = students[students["Parental_Involvement"].isin(INVOLVEMENT_LEVELS)]
+    groups = involvement.groupby("Parental_Involvement")["Exam_Score"].agg(["mean", "count"])
+    groups = groups.reindex(INVOLVEMENT_LEVELS).dropna(subset=["mean"])
+    if not groups.empty:
+        means = ", ".join(
+            f"{level} {mean:.2f} (n={int(count):,})"
+            for level, mean, count in groups.itertuples()
+        )
+        spread = groups["mean"].max() - groups["mean"].min()
+        difference = (
+            f"The highest and lowest means differ by {spread:.2f} points using unrounded means."
+            if len(groups) > 1 else "Only one level has exam scores, so a between-group spread is unavailable."
+        )
+        comparisons.append(
+            f"Mean exam scores by parental involvement: {means}. {difference} "
+            "These comparisons describe associations in the full upload."
         )
 
     scored = students.dropna(subset=["Attendance", "Exam_Score"])

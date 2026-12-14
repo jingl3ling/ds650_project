@@ -150,6 +150,14 @@ def create_layout():
                                         placeholder="All motivation levels",
                                         disabled=True,
                                     ),
+                                    dropdown_field(
+                                        "Parental Involvement",
+                                        "parental-involvement",
+                                        options=[],
+                                        placeholder="All involvement levels",
+                                        clearable=False,
+                                        disabled=True,
+                                    ),
                                     html.Button(
                                         "Reset Filters",
                                         id="reset-filters",
@@ -180,6 +188,11 @@ def create_layout():
                         ],
                         className="summary-grid",
                         **{"aria-label": "Selected student summary"},
+                    ),
+                    html.P(
+                        "The first three chart titles summarize the full sample CSV at the default "
+                        "bin width. The insights below the titles reflect your current selection.",
+                        className="chart-insight",
                     ),
                     html.Div(
                         [

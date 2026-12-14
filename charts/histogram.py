@@ -3,7 +3,7 @@ from math import floor
 
 import plotly.graph_objects as go
 
-TITLE = "Exam Score Distribution"
+TITLE = "Exam Scores Concentrate Between 65 and 70"
 BIN_WIDTHS = (1, 2, 5, 10)
 DEFAULT_BIN_WIDTH = 5
 

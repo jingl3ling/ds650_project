@@ -1,6 +1,6 @@
 import plotly.graph_objects as go
 
-TITLE = "Exam Scores Across Family Income Levels"
+TITLE = "Median Exam Scores Are Similar Across Income Levels"
 INCOME_ORDER = ["Low", "Medium", "High"]
 
 

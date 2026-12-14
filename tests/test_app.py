@@ -34,7 +34,7 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual(result.status_code, 200)
         return result.get_json()["response"]
 
-    def update_charts(self, records, school_type, ranges=None, motivation=None):
+    def update_charts(self, records, school_type, ranges=None, motivation=None, involvement=None):
         result = self.client.post(
             "/_dash-update-component",
             json={
@@ -50,6 +50,7 @@ class DashboardTests(unittest.TestCase):
                     {"id": "student-data", "property": "data", "value": records},
                     {"id": "school-type", "property": "value", "value": school_type},
                     {"id": "motivation-level", "property": "value", "value": motivation},
+                    {"id": "parental-involvement", "property": "value", "value": involvement},
                     {"id": "parallel-coordinates", "property": "ranges", "value": ranges or {}},
                 ],
                 "changedPropIds": ["school-type.value"],
@@ -67,11 +68,12 @@ class DashboardTests(unittest.TestCase):
     def test_valid_upload_updates_data(self):
         response = self.upload_csv(
             "Hours_Studied,Attendance,Sleep_Hours,Previous_Scores,Exam_Score,"
-            "Motivation_Level,School_Type,Family_Income\n"
-            "12,85,7,74,82,High,Public,Medium\n"
+            "Motivation_Level,School_Type,Family_Income,Parental_Involvement\n"
+            "12,85,7,74,82,High,Public,Medium,Medium\n"
         )
         self.assertEqual(len(response["student-data"]["data"]), 1)
         self.assertEqual(response["student-data"]["data"][0]["Exam_Score"], 82)
+        self.assertEqual(response["student-data"]["data"][0]["Parental_Involvement"], "Medium")
         self.assertIn("Loaded students.csv", response["upload-status"]["children"])
 
     def test_invalid_upload_leaves_data_unchanged(self):
@@ -79,13 +81,44 @@ class DashboardTests(unittest.TestCase):
         self.assertNotIn("student-data", response)
         self.assertIn("Missing required columns", response["upload-status"]["children"])
 
+    def test_parental_involvement_combines_with_global_filters_and_brush(self):
+        records = self.upload_csv(
+            "Hours_Studied,Attendance,Sleep_Hours,Previous_Scores,Exam_Score,"
+            "Motivation_Level,School_Type,Family_Income,Parental_Involvement\n"
+            "10,75,7,74,60,High,Public,Medium,Low\n"
+            "20,85,7,82,80,High,Public,Low,High\n"
+            "24,95,8,85,100,High,Public,High,High\n"
+            "15,90,7,85,90,High,Private,High,High\n"
+            "12,90,7,85,70,Low,Public,Low,High\n"
+            "22,90,7,85,85,High,Public,Low,\n"
+        )["student-data"]["data"]
+        self.assertIsNone(records[-1]["Parental_Involvement"])
+        self.assertEqual(self.update_summary(records, None, None)[0], "6")
+        self.assertEqual(self.update_summary(records, None, None, involvement="High")[0], "4")
+        ranges = {"Attendance": [90, 100]}
+        args = (records, "Public", "High", ranges)
+        self.assertEqual(
+            self.update_summary(*args, involvement="High"), ["1", "100.00", "24.0", "95.0%"],
+        )
+        self.assertEqual(self.update_summary(*args, involvement="High", high_scores=True), [
+            "100.0%", "Full upload: 33.3% · Change: +66.7 pp",
+            "Score > 88.75 (full-upload 75th percentile)",
+        ])
+        self.assertEqual(self.update_summary(*args, involvement="Low"), ["0", "—", "—", "—"])
+        charts = self.update_charts(records, "Public", ranges, motivation="High", involvement="High")
+        self.assertEqual(charts["study-hours-scatter"]["figure"]["data"][0]["customdata"], [[95, "Public"]])
+        self.assertEqual(charts["family-income-boxplot"]["figure"]["data"][0]["y"], [100])
+        histogram = self.update_histogram(records, "Public", 5, ranges, motivation="High", involvement="High")
+        self.assertEqual(histogram["data"][0]["y"], [1])
+        self.assertEqual(histogram["layout"]["xaxis"]["range"], [60, 105])
+
     def test_scatter_recalculates_trend_for_selected_school_type(self):
         response = self.upload_csv(
             "Hours_Studied,Attendance,Sleep_Hours,Previous_Scores,Exam_Score,"
-            "Motivation_Level,School_Type,Family_Income\n"
-            "10,85,7,74,60,High,Public,Medium\n"
-            "20,90,7,82,80,High,Public,Medium\n"
-            "15,95,8,85,100,Low,Private,High\n"
+            "Motivation_Level,School_Type,Family_Income,Parental_Involvement\n"
+            "10,85,7,74,60,High,Public,Medium,Medium\n"
+            "20,90,7,82,80,High,Public,Medium,Medium\n"
+            "15,95,8,85,100,Low,Private,High,Medium\n"
         )
         records = response["student-data"]["data"]
         charts = self.update_charts(records, "Public")
@@ -105,12 +138,12 @@ class DashboardTests(unittest.TestCase):
     def test_boxplot_groups_filtered_scores_by_family_income(self):
         response = self.upload_csv(
             "Hours_Studied,Attendance,Sleep_Hours,Previous_Scores,Exam_Score,"
-            "Motivation_Level,School_Type,Family_Income\n"
-            "20,90,7,82,85,High,Public,High\n"
-            "10,85,7,74,60,High,Public,Low\n"
-            "15,95,8,85,100,Low,Private,Medium\n"
-            "12,88,7,81,75,Medium,Public,\n"
-            "13,85,7,80,,Medium,Public,Low\n"
+            "Motivation_Level,School_Type,Family_Income,Parental_Involvement\n"
+            "20,90,7,82,85,High,Public,High,Medium\n"
+            "10,85,7,74,60,High,Public,Low,Medium\n"
+            "15,95,8,85,100,Low,Private,Medium,Medium\n"
+            "12,88,7,81,75,Medium,Public,,Medium\n"
+            "13,85,7,80,,Medium,Public,Low,Medium\n"
         )
         records = response["student-data"]["data"]
         charts = self.update_charts(records, "Public")
@@ -124,7 +157,7 @@ class DashboardTests(unittest.TestCase):
         charts = self.update_charts(records, "Other")
         self.assertEqual(charts["family-income-boxplot"]["figure"]["data"], [])
 
-    def update_histogram(self, records, school_type, bin_width, ranges=None, motivation=None):
+    def update_histogram(self, records, school_type, bin_width, ranges=None, motivation=None, involvement=None):
         result = self.client.post(
             "/_dash-update-component",
             json={
@@ -137,6 +170,7 @@ class DashboardTests(unittest.TestCase):
                     {"id": "student-data", "property": "data", "value": records},
                     {"id": "school-type", "property": "value", "value": school_type},
                     {"id": "motivation-level", "property": "value", "value": motivation},
+                    {"id": "parental-involvement", "property": "value", "value": involvement},
                     {"id": "score-bin-width", "property": "value", "value": bin_width},
                     {"id": "parallel-coordinates", "property": "ranges", "value": ranges or {}},
                 ],
@@ -149,12 +183,12 @@ class DashboardTests(unittest.TestCase):
     def test_histogram_bins_filtered_scores(self):
         response = self.upload_csv(
             "Hours_Studied,Attendance,Sleep_Hours,Previous_Scores,Exam_Score,"
-            "Motivation_Level,School_Type,Family_Income\n"
-            "10,85,7,74,69,High,Public,Medium\n"
-            "20,90,7,82,70,High,Public,Medium\n"
-            "22,90,7,83,74,High,Public,Medium\n"
-            "15,95,8,85,101,Low,Private,High\n"
-            "13,85,7,80,,Medium,Public,Low\n"
+            "Motivation_Level,School_Type,Family_Income,Parental_Involvement\n"
+            "10,85,7,74,69,High,Public,Medium,Medium\n"
+            "20,90,7,82,70,High,Public,Medium,Medium\n"
+            "22,90,7,83,74,High,Public,Medium,Medium\n"
+            "15,95,8,85,101,Low,Private,High,Medium\n"
+            "13,85,7,80,,Medium,Public,Low,Medium\n"
         )
         records = response["student-data"]["data"]
         histogram = self.update_histogram(records, "Public", 5)
@@ -184,11 +218,11 @@ class DashboardTests(unittest.TestCase):
     def test_parallel_brush_filters_all_three_charts(self):
         response = self.upload_csv(
             "Hours_Studied,Attendance,Sleep_Hours,Previous_Scores,Exam_Score,"
-            "Motivation_Level,School_Type,Family_Income\n"
-            "10,90,7,74,60,High,Public,Medium\n"
-            "20,89,7,82,80,High,Public,Low\n"
-            "24,92,8,85,101,Low,Private,High\n"
-            "18,91,,82,82,High,Public,Low\n"
+            "Motivation_Level,School_Type,Family_Income,Parental_Involvement\n"
+            "10,90,7,74,60,High,Public,Medium,Medium\n"
+            "20,89,7,82,80,High,Public,Low,Medium\n"
+            "24,92,8,85,101,Low,Private,High,Medium\n"
+            "18,91,,82,82,High,Public,Low,Medium\n"
         )
         records = response["student-data"]["data"]
         ranges = {"Attendance": [89, 100], "Hours_Studied": [15, 30]}
@@ -199,7 +233,7 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual(self.update_histogram(records, "Public", 5, ranges)["data"][0]["y"], [1])
 
     def update_summary(self, records, school_type, motivation, ranges=None, comparisons=False,
-                       high_scores=False):
+                       high_scores=False, involvement=None):
         metrics = [
             "summary-students", "summary-exam-score",
             "summary-study-hours", "summary-attendance",
@@ -219,6 +253,7 @@ class DashboardTests(unittest.TestCase):
                     {"id": "student-data", "property": "data", "value": records},
                     {"id": "school-type", "property": "value", "value": school_type},
                     {"id": "motivation-level", "property": "value", "value": motivation},
+                    {"id": "parental-involvement", "property": "value", "value": involvement},
                     {"id": "parallel-coordinates", "property": "ranges", "value": ranges or {}},
                 ],
                 "changedPropIds": ["motivation-level.value"],
@@ -233,12 +268,12 @@ class DashboardTests(unittest.TestCase):
     def test_summary_matches_charts_and_skips_missing_values_in_averages(self):
         response = self.upload_csv(
             "Hours_Studied,Attendance,Sleep_Hours,Previous_Scores,Exam_Score,"
-            "Motivation_Level,School_Type,Family_Income\n"
-            "10,75,7,74,60,High,Public,Medium\n"
-            "20,85,7,82,80,High,Public,Low\n"
-            "22,80,7,83,,High,Public,Low\n"
-            "14,90,7,78,90,Low,Public,Low\n"
-            "24,95,8,85,101,High,Private,High\n"
+            "Motivation_Level,School_Type,Family_Income,Parental_Involvement\n"
+            "10,75,7,74,60,High,Public,Medium,Medium\n"
+            "20,85,7,82,80,High,Public,Low,Medium\n"
+            "22,80,7,83,,High,Public,Low,Medium\n"
+            "14,90,7,78,90,Low,Public,Low,Medium\n"
+            "24,95,8,85,101,High,Private,High,Medium\n"
         )
         records = response["student-data"]["data"]
         self.assertEqual(
@@ -273,8 +308,8 @@ class DashboardTests(unittest.TestCase):
         )
         replacement = self.upload_csv(
             "Hours_Studied,Attendance,Sleep_Hours,Previous_Scores,Exam_Score,"
-            "Motivation_Level,School_Type,Family_Income\n"
-            "12,85,7,74,95,High,Public,Medium\n"
+            "Motivation_Level,School_Type,Family_Income,Parental_Involvement\n"
+            "12,85,7,74,95,High,Public,Medium,Medium\n"
         )["student-data"]["data"]
         self.assertEqual(
             self.update_summary(replacement, None, None, comparisons=True)[1],
@@ -284,13 +319,13 @@ class DashboardTests(unittest.TestCase):
     def test_high_score_rate_uses_fixed_cutoff_and_excludes_ties_and_missing_scores(self):
         records = self.upload_csv(
             "Hours_Studied,Attendance,Sleep_Hours,Previous_Scores,Exam_Score,"
-            "Motivation_Level,School_Type,Family_Income\n"
-            "10,75,7,74,60,Low,Public,Medium\n"
-            "12,80,7,74,69,High,Public,Medium\n"
-            "14,82,7,74,69,Low,Private,Medium\n"
-            "16,85,7,74,69,Low,Private,Medium\n"
-            "24,95,8,85,80,High,Public,High\n"
-            "20,90,8,85,,High,Public,High\n"
+            "Motivation_Level,School_Type,Family_Income,Parental_Involvement\n"
+            "10,75,7,74,60,Low,Public,Medium,Medium\n"
+            "12,80,7,74,69,High,Public,Medium,Medium\n"
+            "14,82,7,74,69,Low,Private,Medium,Medium\n"
+            "16,85,7,74,69,Low,Private,Medium,Medium\n"
+            "24,95,8,85,80,High,Public,High,Medium\n"
+            "20,90,8,85,,High,Public,High,Medium\n"
         )["student-data"]["data"]
         cutoff = "Score > 69 (full-upload 75th percentile)"
         self.assertEqual(self.update_summary(records, "Public", "High", high_scores=True), [

@@ -423,7 +423,7 @@ body {
 @media (min-width: 52rem) {
   .dashboard-controls {
     display: grid;
-    grid-template-columns: repeat(2, clamp(12rem, 19vw, 15rem)) max-content;
+    grid-template-columns: repeat(3, clamp(11rem, 17vw, 15rem)) max-content;
   }
 }
 

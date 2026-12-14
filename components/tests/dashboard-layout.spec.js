@@ -42,13 +42,14 @@ test('dashboard shows the latest chart layout on desktop and stacks charts on na
   await expect(page.locator('#summary-high-score-rate-detail')).toContainText('Score > 69');
   await expectPlotsFitCards(page);
 
-  const controls = ['#school-type', '#motivation-level', '#reset-filters']
+  const controls = ['#school-type', '#motivation-level', '#parental-involvement', '#reset-filters']
     .map((id) => page.locator(id));
-  const [school, motivation, reset] = await Promise.all(
+  const [school, motivation, involvement, reset] = await Promise.all(
     controls.map((control) => control.boundingBox()),
   );
   expect(school.x + school.width).toBeLessThan(motivation.x);
-  expect(motivation.x + motivation.width).toBeLessThan(reset.x);
+  expect(motivation.x + motivation.width).toBeLessThan(involvement.x);
+  expect(involvement.x + involvement.width).toBeLessThan(reset.x);
   expect(school.y + school.height).toBeCloseTo(reset.y + reset.height, 0);
 
   const [scatter, boxplot, histogram, explorer] = [
@@ -63,7 +64,13 @@ test('dashboard shows the latest chart layout on desktop and stacks charts on na
   expect(explorerBox.y).toBeGreaterThan(histogramBox.y + histogramBox.height);
   expect(explorerBox.width).toBeCloseTo(boxplotBox.x + boxplotBox.width - scatterBox.x);
 
-  await expect(page.locator('.chart-insight')).toHaveCount(4);
+  await expect(page.locator('.chart-grid .chart-insight')).toHaveCount(4);
+  await expect(page.locator('.chart-grid h2')).toHaveText([
+    'More Study Hours Are Associated with Higher Exam Scores',
+    'Median Exam Scores Are Similar Across Income Levels',
+    'Exam Scores Concentrate Between 65 and 70',
+    'Explore How Student Habits and Academic Performance Vary Together',
+  ]);
   await expect(scatter.locator('.chart-insight')).toContainText('across 6,607 students');
   await expect(boxplot.locator('.chart-insight')).toContainText('median exam scores', { ignoreCase: true });
   await expect(histogram.locator('.chart-insight')).toContainText('most populated score interval');
@@ -82,6 +89,12 @@ test('dashboard shows the latest chart layout on desktop and stacks charts on na
   await expect(scatterHelp.locator('p')).toBeHidden();
 
   await page.setViewportSize({ width: 390, height: 844 });
+  const [mobileMotivation, mobileInvolvement, mobileReset] = await Promise.all(
+    controls.slice(1).map((control) => control.boundingBox()),
+  );
+  expect(mobileInvolvement.y).toBeGreaterThan(mobileMotivation.y + mobileMotivation.height);
+  expect(mobileReset.y).toBeGreaterThan(mobileInvolvement.y + mobileInvolvement.height);
+  expect(mobileInvolvement.width).toBeCloseTo(mobileMotivation.width);
   const summaryGrid = page.locator('.summary-grid');
   const highScoreCard = summaryGrid.locator('.summary-card').last();
   expect((await highScoreCard.boundingBox()).width).toBeCloseTo((await summaryGrid.boundingBox()).width);

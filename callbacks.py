@@ -7,7 +7,7 @@ from charts.boxplot import create_boxplot
 from charts.histogram import DEFAULT_BIN_WIDTH, create_histogram
 from charts.scatter import create_scatter, empty_scatter
 from charts.style import padded_range, style_chart
-from data_utils import NUMERIC_COLUMNS, REQUIRED_COLUMNS, parse_uploaded_csv
+from data_utils import INVOLVEMENT_LEVELS, NUMERIC_COLUMNS, REQUIRED_COLUMNS, parse_uploaded_csv
 from interpretation import (
     BOX_SUMMARY, SCATTER_SUMMARY, box_insight, describe_patterns, histogram_insight, scatter_insight,
 )
@@ -26,11 +26,13 @@ def valid_brush_ranges(ranges):
     }
 
 
-def filter_students(students, school_type, motivation, brush_ranges=None):
+def filter_students(students, school_type, motivation, involvement, brush_ranges=None):
     if school_type is not None:
         students = students[students["School_Type"] == school_type]
     if motivation is not None:
         students = students[students["Motivation_Level"] == motivation]
+    if involvement:
+        students = students[students["Parental_Involvement"] == involvement]
     ranges = valid_brush_ranges(brush_ranges)
     for column, (low, high) in ranges.items():
         students = students[students[column].between(low, high)]
@@ -116,6 +118,9 @@ def register_callbacks(app):
         Output("motivation-level", "options"),
         Output("motivation-level", "value"),
         Output("motivation-level", "disabled"),
+        Output("parental-involvement", "options"),
+        Output("parental-involvement", "value"),
+        Output("parental-involvement", "disabled"),
         Output("score-bin-width", "value"),
         Output("reset-filters", "disabled"),
         Output("dashboard-body", "hidden"),
@@ -128,9 +133,16 @@ def register_callbacks(app):
         motivations = {row["Motivation_Level"] for row in records or [] if row["Motivation_Level"]}
         levels = [level for level in ("Low", "Medium", "High") if level in motivations]
         levels.extend(sorted(motivations.difference(levels)))
+        involvement_values = {row["Parental_Involvement"] for row in records or []}
+        involvement_options = [{"label": "All involvement levels", "value": ""}]
+        involvement_options.extend(
+            {"label": level, "value": level}
+            for level in INVOLVEMENT_LEVELS if level in involvement_values
+        )
         return (
             school_types, None, not school_types,
             levels, None, not levels,
+            involvement_options, "", len(involvement_options) == 1,
             DEFAULT_BIN_WIDTH, not records, not records,
         )
 
@@ -149,14 +161,15 @@ def register_callbacks(app):
         Input("student-data", "data"),
         Input("school-type", "value"),
         Input("motivation-level", "value"),
+        Input("parental-involvement", "value"),
         Input("reset-filters", "n_clicks"),
         prevent_initial_call=True,
     )
-    def update_parallel_coordinates(records, school_type, motivation, _reset_clicks):
+    def update_parallel_coordinates(records, school_type, motivation, involvement, _reset_clicks):
         if not records:
             return [], {}, {}
         full = pd.DataFrame(records)
-        students = filter_students(full, school_type, motivation)
+        students = filter_students(full, school_type, motivation, involvement)
         coordinates = students.loc[:, list(NUMERIC_COLUMNS)]
         complete = full.dropna(subset=list(NUMERIC_COLUMNS))
         domains = {
@@ -173,13 +186,14 @@ def register_callbacks(app):
         Input("student-data", "data"),
         Input("school-type", "value"),
         Input("motivation-level", "value"),
+        Input("parental-involvement", "value"),
         Input("parallel-coordinates", "ranges"),
         prevent_initial_call=True,
     )
-    def update_charts(records, school_type, motivation, brush_ranges):
+    def update_charts(records, school_type, motivation, involvement, brush_ranges):
         if records:
             full = pd.DataFrame(records)
-            students = filter_students(full, school_type, motivation, brush_ranges)
+            students = filter_students(full, school_type, motivation, involvement, brush_ranges)
             scatter = create_scatter(students)
             boxplot = create_boxplot(students)
             score_range = padded_range(full["Exam_Score"])
@@ -201,14 +215,15 @@ def register_callbacks(app):
         Input("student-data", "data"),
         Input("school-type", "value"),
         Input("motivation-level", "value"),
+        Input("parental-involvement", "value"),
         Input("score-bin-width", "value"),
         Input("parallel-coordinates", "ranges"),
         prevent_initial_call=True,
     )
-    def update_histogram(records, school_type, motivation, bin_width, brush_ranges):
+    def update_histogram(records, school_type, motivation, involvement, bin_width, brush_ranges):
         if records:
             full = pd.DataFrame(records)
-            students = filter_students(full, school_type, motivation, brush_ranges)
+            students = filter_students(full, school_type, motivation, involvement, brush_ranges)
             histogram = create_histogram(students, bin_width, full["Exam_Score"])
         else:
             histogram = create_histogram()
@@ -230,15 +245,16 @@ def register_callbacks(app):
         Input("student-data", "data"),
         Input("school-type", "value"),
         Input("motivation-level", "value"),
+        Input("parental-involvement", "value"),
         Input("parallel-coordinates", "ranges"),
         prevent_initial_call=True,
     )
-    def update_summary(records, school_type, motivation, brush_ranges):
+    def update_summary(records, school_type, motivation, involvement, brush_ranges):
         if not records:
             return ("—",) * 4 + (None,) * 4 + ("—", None, None, None)
         full = pd.DataFrame(records)
         ranges = valid_brush_ranges(brush_ranges)
-        students = filter_students(full, school_type, motivation, ranges)
+        students = filter_students(full, school_type, motivation, involvement, ranges)
         selected_count = len(students)
         count_change = selected_count - len(full)
         score, score_comparison = format_comparison(students.Exam_Score.mean(), full.Exam_Score.mean(), 2, "", " pts")
@@ -247,6 +263,7 @@ def register_callbacks(app):
         high_rate, high_comparison, cutoff = high_score_comparison(students.Exam_Score, full.Exam_Score)
         criteria = html.Div(
             f"School Type: {school_type or 'All'} · Motivation Level: {motivation or 'All'}"
+            f" · Parental Involvement: {involvement or 'All'}"
             f" · Selected: {selected_count:,} of {len(full):,} students"
         )
         return (

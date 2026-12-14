@@ -37,8 +37,8 @@
 ## Expected dashboard functionality
 
 - Upload a compatible CSV and validate the expected schema and data types; present actionable errors for malformed files.
-- Global controls: school type and motivation level; optional income filter. The implemented histogram bin-width control applies only to Chart 3.
-- Summary KPIs: filtered student count, average exam score, average study hours, average attendance.
+- Global controls: school type, motivation level, and parental involvement. The histogram bin-width control applies only to Chart 3.
+- Summary KPIs: filtered student count, average exam score, average study hours, average attendance, and high score rate.
 - Helpful hover tooltips, explicit missing-data handling, reset filters, and a visible active-filter state.
 - Brush on the custom parallel coordinates chart to update other visualizations via Dash callbacks.
 - Use one consistent filtered dataset across KPI cards and charts.
@@ -60,6 +60,7 @@ The initial audit of the checked-in CSV verified 6,607 rows, 20 columns, 7 numer
 - [x] Implement validated CSV upload and shared school-type filtering.
 - [x] Implement three Plotly charts.
 - [x] Add global motivation filtering, dynamic KPIs, and dashboard-wide reset.
+- [x] Add global parental involvement filtering and full-upload exam-score comparisons by involvement level.
 - [x] Implement the React/D3 custom Dash component and link brushing to the three Plotly charts.
 - [x] Implement the responsive three-row dashboard layout.
 - [ ] Complete the final accessibility review.
